@@ -1,3 +1,4 @@
+import { randomUUIDv7 } from 'crypto';
 import { NotNullException } from '../exceptions/notNullParam.exception.js';
 import { TooLongException } from '../exceptions/tooLong.exception.js';
 import { OrganizationRole, SystemRole } from './userRole.enum.js';
@@ -5,14 +6,24 @@ import { OrganizationRole, SystemRole } from './userRole.enum.js';
 type CreateUserProps = {
   email: string;
   username: string;
+  passwordHash: string;
+};
+
+type UserPersistenceProps = {
+  id: string;
+  email: string;
+  username: string;
   organizationRole: OrganizationRole;
   systemRole: SystemRole;
   passwordHash: string;
+  createdAt: Date;
+  updatedAt: Date;
 };
 
 export class User {
   // attributes
   constructor(
+    private readonly _id: string,
     private _email: string,
     private _username: string,
     private _organizationRole: OrganizationRole,
@@ -23,6 +34,10 @@ export class User {
   ) {}
 
   // getters
+  get id(): string {
+    return this._id;
+  }
+
   get email(): string {
     return this._email;
   }
@@ -86,17 +101,14 @@ export class User {
     this._updatedAt = new Date();
   }
 
+  // birth: validates invariants and sets fresh timestamps.
+  // A new user always starts as MEMBER/USER — promotion is a domain
+  // operation (changeOrganizationRole/changeSystemRole), not a birth input.
   static create(props: CreateUserProps): User {
     if (!props.email) throw new NotNullException('email is required');
     if (!props.username) throw new NotNullException('username is required');
     if (props.username.length > 30) {
       throw new TooLongException('username couldnt be more than 30 characters');
-    }
-    if (!props.organizationRole) {
-      throw new NotNullException('organizationRole is invalid');
-    }
-    if (!props.systemRole) {
-      throw new NotNullException('systemRole is invalid');
     }
     if (!props.passwordHash)
       throw new NotNullException('passwordHash is required');
@@ -104,13 +116,29 @@ export class User {
     const now = new Date();
 
     return new User(
+      randomUUIDv7(),
       props.email,
       props.username,
-      props.organizationRole ?? OrganizationRole.MEMBER,
-      props.systemRole ?? SystemRole.USER,
+      OrganizationRole.MEMBER,
+      SystemRole.USER,
       props.passwordHash,
       now,
       now,
+    );
+  }
+
+  // rehydration: reconstructs the persisted state as-is.
+  // No validation, no fresh timestamps — the database row is historical fact.
+  static fromPersistence(props: UserPersistenceProps): User {
+    return new User(
+      props.id,
+      props.email,
+      props.username,
+      props.organizationRole,
+      props.systemRole,
+      props.passwordHash,
+      props.createdAt,
+      props.updatedAt,
     );
   }
 }
