@@ -67,7 +67,7 @@
               "id": {
                 "nullable": false,
                 "type": {
-                  "codecId": "pg/int4@1",
+                  "codecId": "pg/uuid@1",
                   "kind": "scalar"
                 }
               },
@@ -191,12 +191,8 @@
                   "nullable": false
                 },
                 "id": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
-                  "default": {
-                    "expression": "autoincrement()",
-                    "kind": "function"
-                  },
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
                   "nullable": false
                 },
                 "organizationRole": {
@@ -283,10 +279,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "69c1b9f9dd0077bb01aa362cdb213cd7ee18e87ec84b7c25aea3747b59788e81"
+    "storageHash": "595c2e7a5f00950a7698051d89e95ca949bda3e75cbdae71386dfba09d66b97a"
   },
   "execution": {
-    "executionHash": "9a5883a46a0f8f232598bc988951650620bebba27bb6d25c01513cb5e3fd94b9",
+    "executionHash": "0f0cd412809ccf0a4555132e1afccbb2f96aa742dacc499bcce0014ac8dd77d8",
     "mutations": {
       "defaults": [
         {
@@ -300,6 +296,17 @@
           "ref": {
             "entry": "User",
             "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "User",
+            "field": "id",
             "namespace": "public"
           }
         },
