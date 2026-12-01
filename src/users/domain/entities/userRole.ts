@@ -1,4 +1,4 @@
-import type { Models } from '../../prisma/contract.d.js';
+import type { Models } from '../../../prisma/contract.d.js';
 import { OrganizationRole, SystemRole } from './userRole.enum.js';
 
 /** Authority ranking of each role inside its own dimension. */

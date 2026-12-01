@@ -1,3 +1,5 @@
+import { NotNullException } from '../exceptions/notNullParam.exception.js';
+import { TooLongException } from '../exceptions/tooLong.exception.js';
 import { OrganizationRole, SystemRole } from './userRole.enum.js';
 
 type CreateUserProps = {
@@ -21,18 +23,19 @@ export class User {
   ) {}
 
   static create(props: CreateUserProps): User {
-    if (!props.email) throw new Error('email is required');
-    if (!props.username) throw new Error('username is required');
+    if (!props.email) throw new NotNullException('email is required');
+    if (!props.username) throw new NotNullException('username is required');
     if (props.username.length > 30) {
-      throw new Error('username couldnt be more than 30 characters');
+      throw new TooLongException('username couldnt be more than 30 characters');
     }
     if (!props.organizationRole) {
-      throw new Error('organizationRole is invalid');
+      throw new NotNullException('organizationRole is invalid');
     }
     if (!props.systemRole) {
-      throw new Error('systemRole is invalid');
+      throw new NotNullException('systemRole is invalid');
     }
-    if (!props.passwordHash) throw new Error('passwordHash is required');
+    if (!props.passwordHash)
+      throw new NotNullException('passwordHash is required');
 
     const now = new Date();
 
