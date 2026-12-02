@@ -101,9 +101,6 @@ export class User {
     this._updatedAt = new Date();
   }
 
-  // birth: validates invariants and sets fresh timestamps.
-  // A new user always starts as MEMBER/USER — promotion is a domain
-  // operation (changeOrganizationRole/changeSystemRole), not a birth input.
   static create(props: CreateUserProps): User {
     if (!props.email) throw new NotNullException('email is required');
     if (!props.username) throw new NotNullException('username is required');
@@ -128,7 +125,6 @@ export class User {
   }
 
   // rehydration: reconstructs the persisted state as-is.
-  // No validation, no fresh timestamps — the database row is historical fact.
   static fromPersistence(props: UserPersistenceProps): User {
     return new User(
       props.id,
