@@ -1,7 +1,7 @@
-import { NotNullException } from '../exceptions/notNullParam.exception.js';
-import { TooLongException } from '../exceptions/tooLong.exception.js';
-import { OrganizationRole, SystemRole } from './userRole.enum.js';
-import { User } from './user.entity.js';
+import { NotNullException } from '../../../../shared/domain/exceptions/notNullParam.exception.js';
+import { TooLongException } from '../../exceptions/tooLong.exception.js';
+import { SystemRole } from '../userRole.enum.js';
+import { User } from '../user.entity.js';
 
 const validProps = {
   email: 'vitor@kiritsu.dev',
@@ -21,7 +21,6 @@ describe('User entity', () => {
 
     expect(user.email).toBe(validProps.email);
     expect(user.username).toBe(validProps.username);
-    expect(user.organizationRole).toBe(OrganizationRole.MEMBER);
     expect(user.systemRole).toBe(SystemRole.USER);
     expect(user.passwordHash).toBe(validProps.passwordHash);
     expect(user.createdAt).toEqual(new Date('2026-12-01T10:00:00.000Z'));
@@ -55,11 +54,8 @@ describe('User entity', () => {
     expect(() => user.changeUsername('a'.repeat(31))).toThrow(TooLongException);
   });
 
-  it('changeOrganizationRole and changeSystemRole update the roles', () => {
+  it('changeSystemRole updates the system role', () => {
     const user = User.create(validProps);
-
-    user.changeOrganizationRole(OrganizationRole.LEAD);
-    expect(user.organizationRole).toBe(OrganizationRole.LEAD);
 
     user.changeSystemRole(SystemRole.ADMIN);
     expect(user.systemRole).toBe(SystemRole.ADMIN);
@@ -86,7 +82,6 @@ describe('User entity', () => {
       id: '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
       email: 'vitor@kiritsu.dev',
       username: 'vitor',
-      organizationRole: OrganizationRole.MANAGER,
       systemRole: SystemRole.ADMIN,
       passwordHash: 'hashed-password',
       createdAt,
@@ -96,7 +91,6 @@ describe('User entity', () => {
     expect(user.id).toBe('0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b');
     expect(user.email).toBe('vitor@kiritsu.dev');
     expect(user.username).toBe('vitor');
-    expect(user.organizationRole).toBe(OrganizationRole.MANAGER);
     expect(user.systemRole).toBe(SystemRole.ADMIN);
     expect(user.passwordHash).toBe('hashed-password');
     expect(user.createdAt).toEqual(createdAt);

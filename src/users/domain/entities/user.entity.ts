@@ -1,19 +1,18 @@
 import { randomUUIDv7 } from 'crypto';
-import { NotNullException } from '../exceptions/notNullParam.exception.js';
 import { TooLongException } from '../exceptions/tooLong.exception.js';
-import { OrganizationRole, SystemRole } from './userRole.enum.js';
+import { SystemRole } from './userRole.enum.js';
+import { NotNullException } from '../../../shared/domain/exceptions/notNullParam.exception.js';
 
-type CreateUserProps = {
+export type CreateUserProps = {
   email: string;
   username: string;
   passwordHash: string;
 };
 
-type UserPersistenceProps = {
+export type UserPersistenceProps = {
   id: string;
   email: string;
   username: string;
-  organizationRole: OrganizationRole;
   systemRole: SystemRole;
   passwordHash: string;
   createdAt: Date;
@@ -21,19 +20,16 @@ type UserPersistenceProps = {
 };
 
 export class User {
-  // attributes
-  constructor(
+  private constructor(
     private readonly _id: string,
     private _email: string,
     private _username: string,
-    private _organizationRole: OrganizationRole,
     private _systemRole: SystemRole,
     private _passwordHash: string,
     private readonly _createdAt: Date,
     private _updatedAt: Date,
   ) {}
 
-  // getters
   get id(): string {
     return this._id;
   }
@@ -44,10 +40,6 @@ export class User {
 
   get username(): string {
     return this._username;
-  }
-
-  get organizationRole(): OrganizationRole {
-    return this._organizationRole;
   }
 
   get systemRole(): SystemRole {
@@ -66,7 +58,6 @@ export class User {
     return this._updatedAt;
   }
 
-  // domain operations
   changeEmail(newEmail: string): void {
     if (!newEmail) throw new NotNullException('email is required');
     this._email = newEmail;
@@ -79,12 +70,6 @@ export class User {
       throw new TooLongException('username couldnt be more than 30 characters');
     }
     this._username = newUsername;
-    this._updatedAt = new Date();
-  }
-
-  changeOrganizationRole(newRole: OrganizationRole): void {
-    if (!newRole) throw new NotNullException('organizationRole is invalid');
-    this._organizationRole = newRole;
     this._updatedAt = new Date();
   }
 
@@ -116,7 +101,6 @@ export class User {
       randomUUIDv7(),
       props.email,
       props.username,
-      OrganizationRole.MEMBER,
       SystemRole.USER,
       props.passwordHash,
       now,
@@ -124,13 +108,11 @@ export class User {
     );
   }
 
-  // rehydration: reconstructs the persisted state as-is.
   static fromPersistence(props: UserPersistenceProps): User {
     return new User(
       props.id,
       props.email,
       props.username,
-      props.organizationRole,
       props.systemRole,
       props.passwordHash,
       props.createdAt,
