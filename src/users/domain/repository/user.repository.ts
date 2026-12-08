@@ -1,4 +1,4 @@
-import { Repository } from '../../../shared/repository.contract.js';
+import { Repository } from '../../../shared/domain/repository.contract.js';
 import { User } from '../entities/user.entity.js';
 
 export interface UserRepository extends Repository<User> {
