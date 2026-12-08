@@ -13,12 +13,60 @@ enum SystemRole {
 }
 
 model User {
-  id               Uuid               @id
-  email            String             @unique
-  username         String             @unique
-  organizationRole OrganizationRole
-  systemRole       SystemRole
-  passwordHash     String
-  createdAt        temporal.CreatedAt
-  updatedAt        temporal.UpdatedAt
+  id                  Uuid                      @id
+  email               String                    @unique
+  username            String                    @unique
+  systemRole          SystemRole
+  passwordHash        String
+  createdAt           temporal.CreatedAt
+  updatedAt           temporal.UpdatedAt
+  organizationMembers OrganizationMember[]
+  groupMemberships    OrganizationGroupMember[]
+}
+
+model Organization {
+  id           Uuid                      @id
+  name         String
+  createdAt    temporal.CreatedAt
+  updatedAt    temporal.UpdatedAt
+  members      OrganizationMember[]
+  groups       OrganizationGroup[]
+  groupMembers OrganizationGroupMember[]
+}
+
+model OrganizationMember {
+  userId         Uuid
+  organizationId Uuid
+  role           OrganizationRole
+  createdAt      temporal.CreatedAt
+  updatedAt      temporal.UpdatedAt
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, organizationId])
+}
+
+model OrganizationGroup {
+  id             Uuid                      @id
+  organizationId Uuid
+  name           String
+  description    String?
+  createdAt      temporal.CreatedAt
+  updatedAt      temporal.UpdatedAt
+  organization   Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members        OrganizationGroupMember[]
+
+  @@unique([organizationId, name])
+}
+
+model OrganizationGroupMember {
+  groupId        Uuid
+  userId         Uuid
+  organizationId Uuid
+  createdAt      temporal.CreatedAt
+  group          OrganizationGroup  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
 }
