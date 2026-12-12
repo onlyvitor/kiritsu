@@ -35,7 +35,7 @@
 - `npm test`: 11 files / 88 tests passing (baseline was 35 tests, 2 files failing).
 - `npx tsc --noEmit`: 0 errors (baseline 13).
 - Lint: clean on changed files; 2 pre-existing warnings in organizations scaffold.
-- Test files left uncommitted alongside the user's `version` refactor WIP; state files committed.
+- All work committed (2026-12-11, user-requested): `4674642` refactor (version counter + entity spec), `48b37bc` application specs move/rewrite, `d204140` repository spec. Suite re-verified green on the committed tree.
 
 ## Blockers
 

@@ -9,5 +9,5 @@
 - Shared kernel: DomainException, Repository contract, NotNullException.
 - App shell: main.ts, AppModule with ObserveModule, e2e scaffold (`test/app.e2e-spec.ts`, `vitest.config.e2e.ts`).
 
-## Current WIP (uncommitted)
-- `version` Date→number refactor across entity/repository/prisma contract; specs not yet updated (entity spec stale, service spec imports broken after move to `__tests__/`).
+## Current WIP
+- None — `version` Date→number refactor and the full user test rewrite committed on 2026-12-11 (`4674642`, `48b37bc`, `d204140`). Pending before deploy: migration/backfill for the `version Int` column.

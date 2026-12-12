@@ -4,9 +4,10 @@
 
 All four user spec files rewritten/created and verified: 11 files / 88 tests green, `tsc --noEmit` 0 errors, lint clean on changed files, Prettier applied. What was built: `.10x/decisions/sde/users-tests-rewrite.md`; verification + remaining gaps: `.10x/decisions/qa/users-tests-rewrite.md`; strategy: `.10x/adrs/001-user-tests-strategy.md`.
 
+Committed 2026-12-11 at the user's request: `4674642` (version counter refactor + entity spec), `48b37bc` (application specs move/rewrite), `d204140` (repository spec). Working tree clean; suite green on the committed tree.
+
 For the user:
-- Test files are uncommitted, alongside the still-uncommitted `version` Date→number refactor (`user.entity.ts`, `prisma-user.repository.ts`, `src/prisma/contract.*`) — commit them together when ready.
-- Before deploy: the new `version Int` column needs a migration/backfill; `prisma-user.repository.ts:30` is over Prettier width (production WIP, deliberately untouched).
+- Before deploy: the new `version Int` column needs a migration/backfill; `prisma-user.repository.ts:30` is over Prettier width (committed as-is, deliberately untouched).
 - Follow-ups: real-DB/e2e coverage for the repository, DTO validation tests.
 
 ## Handoff History
