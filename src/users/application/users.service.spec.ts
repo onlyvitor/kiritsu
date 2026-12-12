@@ -1,0 +1,305 @@
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { DomainException } from '../../shared/domain.exception.js';
+import {
+  User,
+  type UserPersistenceProps,
+} from '../domain/entities/user.entity.js';
+import { SystemRole } from '../domain/entities/userRole.enum.js';
+import { USER_REPOSITORY } from '../domain/repository/user.repository.js';
+import { ResponseUserDTO } from './dto/response-user.dto.js';
+import { EmailAlreadyInUseException } from './exceptions/emailAlreadyInUse.exception.js';
+import { InvalidUserDataException } from './exceptions/invalidUserData.exception.js';
+import { InvalidUserIdException } from './exceptions/invalidUserId.exception.js';
+import { UserNotFoundException } from './exceptions/userNotFound.exception.js';
+import { UserWasModifiedException } from './exceptions/userWasModified.exception.js';
+import { UsersService } from './users.service.js';
+
+const userId = '01900000-0000-7000-8000-000000000000';
+const otherUserId = '01900000-0000-7000-8000-000000000001';
+const passwordHashPattern = /^[0-9a-f]{32}:[0-9a-f]{128}$/;
+
+function persistedUser(overrides: Partial<UserPersistenceProps> = {}): User {
+  return User.fromPersistence({
+    id: userId,
+    email: 'vitor@kiritsu.dev',
+    username: 'vitor',
+    systemRole: SystemRole.USER,
+    passwordHash: 'salt:hash',
+    createdAt: new Date('2026-12-01T10:00:00.000Z'),
+    updatedAt: new Date('2026-12-01T10:00:00.000Z'),
+    ...overrides,
+  });
+}
+
+function repositoryMock() {
+  return {
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    findAll: vi.fn(),
+    findById: vi.fn(),
+    findByEmail: vi.fn(),
+  };
+}
+
+describe('UsersService', () => {
+  let service: UsersService;
+  let mocks: ReturnType<typeof repositoryMock>;
+
+  beforeEach(async () => {
+    mocks = repositoryMock();
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [UsersService, { provide: USER_REPOSITORY, useValue: mocks }],
+    }).compile();
+
+    service = module.get<UsersService>(UsersService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('create', () => {
+    const dto = {
+      username: 'vitor',
+      email: 'vitor@kiritsu.dev',
+      password: 'super-secret-123',
+    };
+
+    it('hashes the password, persists the user and returns the response DTO', async () => {
+      mocks.findByEmail.mockResolvedValue(null);
+      mocks.create.mockImplementation(async (user) => user);
+
+      const result = await service.create(dto);
+
+      expect(mocks.create).toHaveBeenCalledOnce();
+      const created = mocks.create.mock.calls[0][0] as User;
+      expect(created).toBeInstanceOf(User);
+      expect(created.email).toBe(dto.email);
+      expect(created.username).toBe(dto.username);
+      expect(created.passwordHash).not.toBe(dto.password);
+      expect(created.passwordHash).toMatch(passwordHashPattern);
+      expect(result).toBeInstanceOf(ResponseUserDTO);
+      expect(result).toMatchObject({
+        id: created.id,
+        username: dto.username,
+        email: dto.email,
+        systemRole: SystemRole.USER,
+      });
+    });
+
+    it('rejects an email that is already in use', async () => {
+      mocks.findByEmail.mockResolvedValue(persistedUser());
+
+      await expect(service.create(dto)).rejects.toBeInstanceOf(
+        EmailAlreadyInUseException,
+      );
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findAll', () => {
+    it('returns every user mapped to the response DTO', async () => {
+      mocks.findAll.mockResolvedValue([
+        persistedUser(),
+        persistedUser({
+          id: otherUserId,
+          username: 'ana',
+          email: 'ana@kiritsu.dev',
+        }),
+      ]);
+
+      const result = await service.findAll();
+
+      expect(result).toHaveLength(2);
+      expect(result[0]).toMatchObject({ id: userId, username: 'vitor' });
+      expect(result[1]).toMatchObject({ id: otherUserId, username: 'ana' });
+    });
+  });
+
+  describe('findOne', () => {
+    it('returns the user for a valid id', async () => {
+      mocks.findById.mockResolvedValue(persistedUser());
+
+      const result = await service.findOne(userId);
+
+      expect(mocks.findById).toHaveBeenCalledWith(userId);
+      expect(result).toMatchObject({ id: userId, username: 'vitor' });
+    });
+
+    it('rejects an id that is not a UUIDv7 without hitting the repository', async () => {
+      await expect(service.findOne('123')).rejects.toBeInstanceOf(
+        InvalidUserIdException,
+      );
+      expect(mocks.findById).not.toHaveBeenCalled();
+    });
+
+    it('rejects a UUID that is not version 7', async () => {
+      await expect(
+        service.findOne('01900000-0000-4000-8000-000000000000'),
+      ).rejects.toBeInstanceOf(InvalidUserIdException);
+    });
+
+    it('rejects when the user does not exist', async () => {
+      mocks.findById.mockResolvedValue(null);
+
+      await expect(service.findOne(userId)).rejects.toBeInstanceOf(
+        UserNotFoundException,
+      );
+    });
+  });
+
+  describe('update', () => {
+    it('applies the changes through the entity and persists it', async () => {
+      const user = persistedUser();
+      mocks.findById.mockResolvedValue(user);
+      mocks.findByEmail.mockResolvedValue(null);
+      mocks.update.mockResolvedValue(undefined);
+
+      const result = await service.update(userId, {
+        username: 'novo',
+        email: 'novo@kiritsu.dev',
+      });
+
+      expect(user.username).toBe('novo');
+      expect(user.email).toBe('novo@kiritsu.dev');
+      expect(mocks.update).toHaveBeenCalledWith(user);
+      expect(result).toMatchObject({
+        username: 'novo',
+        email: 'novo@kiritsu.dev',
+      });
+    });
+
+    it('hashes a new password instead of storing it raw', async () => {
+      const user = persistedUser();
+      mocks.findById.mockResolvedValue(user);
+
+      await service.update(userId, { password: 'another-secret-123' });
+
+      expect(user.passwordHash).toMatch(passwordHashPattern);
+      expect(user.passwordHash).not.toBe('another-secret-123');
+      expect(mocks.update).toHaveBeenCalledWith(user);
+    });
+
+    it('does not treat keeping the current email as a conflict', async () => {
+      const user = persistedUser();
+      mocks.findById.mockResolvedValue(user);
+
+      await service.update(userId, { email: user.email });
+
+      expect(mocks.findByEmail).not.toHaveBeenCalled();
+      expect(mocks.update).toHaveBeenCalledWith(user);
+    });
+
+    it('rejects an email owned by another user', async () => {
+      mocks.findById.mockResolvedValue(persistedUser());
+      mocks.findByEmail.mockResolvedValue(persistedUser({ id: otherUserId }));
+
+      await expect(
+        service.update(userId, { email: 'taken@kiritsu.dev' }),
+      ).rejects.toBeInstanceOf(EmailAlreadyInUseException);
+      expect(mocks.update).not.toHaveBeenCalled();
+    });
+
+    it('maps domain validation errors to InvalidUserDataException', async () => {
+      mocks.findById.mockResolvedValue(persistedUser());
+
+      await expect(
+        service.update(userId, { username: 'a'.repeat(31) }),
+      ).rejects.toBeInstanceOf(InvalidUserDataException);
+      expect(mocks.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects when the user does not exist', async () => {
+      mocks.findById.mockResolvedValue(null);
+
+      await expect(
+        service.update(userId, { username: 'novo' }),
+      ).rejects.toBeInstanceOf(UserNotFoundException);
+      expect(mocks.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects an id that is not a UUIDv7', async () => {
+      await expect(
+        service.update('not-a-uuid', { username: 'novo' }),
+      ).rejects.toBeInstanceOf(InvalidUserIdException);
+      expect(mocks.findById).not.toHaveBeenCalled();
+    });
+
+    it('maps a lost optimistic lock to UserWasModifiedException', async () => {
+      mocks.findById.mockResolvedValue(persistedUser());
+      mocks.update.mockRejectedValue(
+        new DomainException('User was modified', 'CONFLICT'),
+      );
+
+      await expect(
+        service.update(userId, { username: 'novo' }),
+      ).rejects.toBeInstanceOf(UserWasModifiedException);
+    });
+  });
+
+  describe('remove', () => {
+    it('deletes the user', async () => {
+      const user = persistedUser();
+      mocks.findById.mockResolvedValue(user);
+      mocks.delete.mockResolvedValue(undefined);
+
+      await service.remove(userId);
+
+      expect(mocks.delete).toHaveBeenCalledWith(user);
+    });
+
+    it('rejects when the user does not exist', async () => {
+      mocks.findById.mockResolvedValue(null);
+
+      await expect(service.remove(userId)).rejects.toBeInstanceOf(
+        UserNotFoundException,
+      );
+      expect(mocks.delete).not.toHaveBeenCalled();
+    });
+
+    it('rejects an id that is not a UUIDv7', async () => {
+      await expect(service.remove('123')).rejects.toBeInstanceOf(
+        InvalidUserIdException,
+      );
+      expect(mocks.delete).not.toHaveBeenCalled();
+    });
+
+    it('maps a concurrent deletion to UserNotFoundException', async () => {
+      mocks.findById.mockResolvedValue(persistedUser());
+      mocks.delete.mockRejectedValue(
+        new DomainException('User does not exist', 'NOT_FOUND'),
+      );
+
+      await expect(service.remove(userId)).rejects.toBeInstanceOf(
+        UserNotFoundException,
+      );
+    });
+  });
+
+  describe('application exceptions', () => {
+    it('extends the generic Nest HTTP exceptions', () => {
+      expect(new UserNotFoundException(userId)).toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(
+        new EmailAlreadyInUseException('vitor@kiritsu.dev'),
+      ).toBeInstanceOf(ConflictException);
+      expect(new InvalidUserIdException('123')).toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(new InvalidUserDataException('invalid')).toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(new UserWasModifiedException(userId)).toBeInstanceOf(
+        ConflictException,
+      );
+    });
+  });
+});
