@@ -20,6 +20,7 @@ model User {
   passwordHash        String
   createdAt           temporal.CreatedAt
   updatedAt           temporal.UpdatedAt
+  version             Int                       @default(0)
   organizationMembers OrganizationMember[]
   groupMemberships    OrganizationGroupMember[]
 }

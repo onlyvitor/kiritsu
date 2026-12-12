@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'57e7b70c2fb8f642efe757dfe63db9a8d485e71d42448e943a1f974455022d2d'>;
+  StorageHashBase<'acca4aa5acf266b5b7abb6f2132a4e6bd4b1f45a352ef21babea04a6e0172b01'>;
 export type ExecutionHash =
   ExecutionHashBase<'9ac596dd48f9cc2439aac7f0421bb8dcb7c2bd4c8740cba56696c76376a42290'>;
 export type ProfileHash =
@@ -382,6 +382,7 @@ export namespace Models {
     systemRole: FieldOutputTypes['public']['User']['systemRole'];
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
     username: FieldOutputTypes['public']['User']['username'];
+    version: FieldOutputTypes['public']['User']['version'];
     groupMemberships: public_OrganizationGroupMember[];
     organizationMembers: public_OrganizationMember[];
     readonly [RelationKeys]?: 'groupMemberships' | 'organizationMembers';
@@ -727,6 +728,16 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly version: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
                   readonly many: false;
                 };
               };
@@ -1100,6 +1111,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly version: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
             };
             readonly relations: {
               readonly groupMemberships: {
@@ -1136,6 +1151,7 @@ type ContractBase = Omit<
                 readonly systemRole: { readonly column: 'systemRole' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly username: { readonly column: 'username' };
+                readonly version: { readonly column: 'version' };
               };
             };
           };

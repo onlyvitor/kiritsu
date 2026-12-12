@@ -25,12 +25,13 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async update(entity: User): Promise<void> {
-    const row = await db.orm.public.User.where({ id: entity.id }).update({
+    const row = await db.orm.public.User.where({ id: entity.id, version: entity.version }).update({
       email: entity.email,
       username: entity.username,
       systemRole: entity.systemRole,
       passwordHash: entity.passwordHash,
       updatedAt: entity.updatedAt,
+      version: entity.version + 1,
     });
     if (!row) {
       throw new DomainException(
@@ -80,6 +81,7 @@ export class PrismaUserRepository implements UserRepository {
       passwordHash: row.passwordHash,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      version: row.version,
     });
   }
 }

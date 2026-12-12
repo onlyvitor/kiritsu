@@ -15,6 +15,7 @@ export type UserPersistenceProps = {
   username: string;
   systemRole: SystemRole;
   passwordHash: string;
+  version: number;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -28,7 +29,7 @@ export class User {
     private _passwordHash: string,
     private readonly _createdAt: Date,
     private _updatedAt: Date,
-    private readonly _version: Date,
+    private readonly _version: number,
   ) {}
 
   get id(): string {
@@ -59,12 +60,7 @@ export class User {
     return this._updatedAt;
   }
 
-  /**
-   * updatedAt as it was when the entity was loaded (or created). Mutations
-   * bump updatedAt but never version, so the repository can use it as the
-   * optimistic-lock version in its where clause.
-   */
-  get version(): Date {
+  get version(): number {
     return this._version;
   }
 
@@ -115,7 +111,7 @@ export class User {
       props.passwordHash,
       now,
       now,
-      now,
+      0,
     );
   }
 
@@ -128,7 +124,7 @@ export class User {
       props.passwordHash,
       props.createdAt,
       props.updatedAt,
-      props.updatedAt,
+      props.version,
     );
   }
 }
