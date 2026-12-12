@@ -21,7 +21,7 @@ import { UsersService } from '../users.service.js';
 
 const userId = '01900000-0000-7000-8000-000000000000';
 const otherUserId = '01900000-0000-7000-8000-000000000001';
-const passwordHashPattern = /^[0-9a-f]{32}:[0-9a-f]{128}$/;
+const passwordHashPattern = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 
 function persistedUser(overrides: Partial<UserPersistenceProps> = {}): User {
   return User.fromPersistence({

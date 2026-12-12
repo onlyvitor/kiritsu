@@ -1,13 +1,14 @@
-import { randomBytes, scrypt as scryptCallback } from 'node:crypto';
-import { promisify } from 'node:util';
+import { compare, hash } from 'bcrypt';
 
-const scrypt = promisify(scryptCallback);
-
-const SALT_BYTES = 16;
-const KEY_BYTES = 64;
+const SALT_ROUNDS = 10;
 
 export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(SALT_BYTES).toString('hex');
-  const derivedKey = (await scrypt(password, salt, KEY_BYTES)) as Buffer;
-  return `${salt}:${derivedKey.toString('hex')}`;
+  return hash(password, SALT_ROUNDS);
+}
+
+export async function verifyPassword(
+  password: string,
+  passwordHash: string,
+): Promise<boolean> {
+  return compare(password, passwordHash);
 }
