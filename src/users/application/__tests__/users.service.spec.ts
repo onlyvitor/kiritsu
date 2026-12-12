@@ -4,20 +4,20 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { DomainException } from '../../shared/domain.exception.js';
+import { DomainException } from '../../../shared/domain.exception.js';
 import {
   User,
   type UserPersistenceProps,
-} from '../domain/entities/user.entity.js';
-import { SystemRole } from '../domain/entities/userRole.enum.js';
-import { USER_REPOSITORY } from '../domain/repository/user.repository.js';
-import { ResponseUserDTO } from './dto/response-user.dto.js';
-import { EmailAlreadyInUseException } from './exceptions/emailAlreadyInUse.exception.js';
-import { InvalidUserDataException } from './exceptions/invalidUserData.exception.js';
-import { InvalidUserIdException } from './exceptions/invalidUserId.exception.js';
-import { UserNotFoundException } from './exceptions/userNotFound.exception.js';
-import { UserWasModifiedException } from './exceptions/userWasModified.exception.js';
-import { UsersService } from './users.service.js';
+} from '../../domain/entities/user.entity.js';
+import { SystemRole } from '../../domain/entities/userRole.enum.js';
+import { USER_REPOSITORY } from '../../domain/repository/user.repository.js';
+import { ResponseUserDTO } from '../dto/response-user.dto.js';
+import { EmailAlreadyInUseException } from '../exceptions/emailAlreadyInUse.exception.js';
+import { InvalidUserDataException } from '../exceptions/invalidUserData.exception.js';
+import { InvalidUserIdException } from '../exceptions/invalidUserId.exception.js';
+import { UserNotFoundException } from '../exceptions/userNotFound.exception.js';
+import { UserWasModifiedException } from '../exceptions/userWasModified.exception.js';
+import { UsersService } from '../users.service.js';
 
 const userId = '01900000-0000-7000-8000-000000000000';
 const otherUserId = '01900000-0000-7000-8000-000000000001';
@@ -32,6 +32,7 @@ function persistedUser(overrides: Partial<UserPersistenceProps> = {}): User {
     passwordHash: 'salt:hash',
     createdAt: new Date('2026-12-01T10:00:00.000Z'),
     updatedAt: new Date('2026-12-01T10:00:00.000Z'),
+    version: 1,
     ...overrides,
   });
 }
@@ -85,6 +86,7 @@ describe('UsersService', () => {
       expect(created.username).toBe(dto.username);
       expect(created.passwordHash).not.toBe(dto.password);
       expect(created.passwordHash).toMatch(passwordHashPattern);
+      expect(created.version).toBe(1);
       expect(result).toBeInstanceOf(ResponseUserDTO);
       expect(result).toMatchObject({
         id: created.id,
@@ -94,12 +96,31 @@ describe('UsersService', () => {
       });
     });
 
+    it('does not expose the password hash or the lock version in the response', async () => {
+      mocks.findByEmail.mockResolvedValue(null);
+      mocks.create.mockImplementation(async (user) => user);
+
+      const result = await service.create(dto);
+
+      expect(result).not.toHaveProperty('passwordHash');
+      expect(result).not.toHaveProperty('version');
+    });
+
     it('rejects an email that is already in use', async () => {
       mocks.findByEmail.mockResolvedValue(persistedUser());
 
       await expect(service.create(dto)).rejects.toBeInstanceOf(
         EmailAlreadyInUseException,
       );
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it('maps domain validation errors to InvalidUserDataException', async () => {
+      mocks.findByEmail.mockResolvedValue(null);
+
+      await expect(
+        service.create({ ...dto, username: 'a'.repeat(31) }),
+      ).rejects.toBeInstanceOf(InvalidUserDataException);
       expect(mocks.create).not.toHaveBeenCalled();
     });
   });
@@ -120,6 +141,12 @@ describe('UsersService', () => {
       expect(result).toHaveLength(2);
       expect(result[0]).toMatchObject({ id: userId, username: 'vitor' });
       expect(result[1]).toMatchObject({ id: otherUserId, username: 'ana' });
+    });
+
+    it('returns an empty list when there are no users', async () => {
+      mocks.findAll.mockResolvedValue([]);
+
+      await expect(service.findAll()).resolves.toEqual([]);
     });
   });
 
@@ -176,9 +203,23 @@ describe('UsersService', () => {
       });
     });
 
+    it('leaves untouched fields alone when only the username changes', async () => {
+      const user = persistedUser();
+      mocks.findById.mockResolvedValue(user);
+      mocks.update.mockResolvedValue(undefined);
+
+      await service.update(userId, { username: 'novo' });
+
+      expect(user.username).toBe('novo');
+      expect(user.email).toBe('vitor@kiritsu.dev');
+      expect(user.passwordHash).toBe('salt:hash');
+      expect(mocks.findByEmail).not.toHaveBeenCalled();
+    });
+
     it('hashes a new password instead of storing it raw', async () => {
       const user = persistedUser();
       mocks.findById.mockResolvedValue(user);
+      mocks.update.mockResolvedValue(undefined);
 
       await service.update(userId, { password: 'another-secret-123' });
 
@@ -190,6 +231,7 @@ describe('UsersService', () => {
     it('does not treat keeping the current email as a conflict', async () => {
       const user = persistedUser();
       mocks.findById.mockResolvedValue(user);
+      mocks.update.mockResolvedValue(undefined);
 
       await service.update(userId, { email: user.email });
 
@@ -241,6 +283,27 @@ describe('UsersService', () => {
       await expect(
         service.update(userId, { username: 'novo' }),
       ).rejects.toBeInstanceOf(UserWasModifiedException);
+    });
+
+    it('maps a user deleted mid-update to UserNotFoundException', async () => {
+      mocks.findById.mockResolvedValue(persistedUser());
+      mocks.update.mockRejectedValue(
+        new DomainException('User does not exist', 'NOT_FOUND'),
+      );
+
+      await expect(
+        service.update(userId, { username: 'novo' }),
+      ).rejects.toBeInstanceOf(UserNotFoundException);
+    });
+
+    it('propagates unexpected repository errors unchanged', async () => {
+      mocks.findById.mockResolvedValue(persistedUser());
+      const failure = new Error('connection lost');
+      mocks.update.mockRejectedValue(failure);
+
+      await expect(service.update(userId, { username: 'novo' })).rejects.toBe(
+        failure,
+      );
     });
   });
 
