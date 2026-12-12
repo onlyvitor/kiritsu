@@ -1,9 +1,9 @@
-import type { Models } from '../../prisma/contract.d.js';
-import { db } from '../../prisma/db.js';
-import { DomainException } from '../../shared/domain.exception.js';
-import { User } from '../domain/entities/user.entity.js';
-import { SystemRole } from '../domain/entities/userRole.enum.js';
-import type { UserRepository } from '../domain/repository/user.repository.js';
+import type { Models } from '../../../prisma/contract.d.js';
+import { db } from '../../../prisma/db.js';
+import { DomainException } from '../../../shared/domain.exception.js';
+import { User } from '../../domain/entities/user.entity.js';
+import { SystemRole } from '../../domain/entities/userRole.enum.js';
+import type { UserRepository } from '../../domain/repository/user.repository.js';
 
 type PersistedUserRow = Omit<
   Models.public_User,
@@ -20,6 +20,7 @@ export class PrismaUserRepository implements UserRepository {
       passwordHash: entity.passwordHash,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
+      version: entity.version,
     });
     return this.toUser(row);
   }

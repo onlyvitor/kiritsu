@@ -1,5 +1,5 @@
-import { User } from '../domain/entities/user.entity.js';
-import { SystemRole } from '../domain/entities/userRole.enum.js';
+import { User } from '../../domain/entities/user.entity.js';
+import { SystemRole } from '../../domain/entities/userRole.enum.js';
 
 export class ResponseUserDTO {
   constructor(
