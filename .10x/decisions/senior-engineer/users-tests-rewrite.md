@@ -30,3 +30,7 @@
 
 ## Verification
 - `npm test` (expect 11 files green), `npx tsc --noEmit` (0 errors), `npm run lint` on the new/changed specs.
+
+## Outcome (2026-12-11)
+- Implemented as planned, no deviations of substance: 11 files / 88 tests green, tsc 0 errors, lint clean on changed files, Prettier applied. Details: `.10x/decisions/sde/users-tests-rewrite.md`, `.10x/decisions/qa/users-tests-rewrite.md`.
+- Review note for the user's WIP (not changed): `prisma-user.repository.ts:30` exceeds Prettier width; the `version Int` column still needs a migration/backfill before deploy.

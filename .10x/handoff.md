@@ -1,12 +1,18 @@
 # Handoff
 
-## Current Handoff — Senior Engineer → SDE (feature: users-tests-rewrite)
+## Current Handoff — SDE → user review (feature: users-tests-rewrite, DONE)
 
-Scope confirmed: rewrite entity/service/controller specs + create `src/users/repository/__tests__/prisma-user.repository.spec.ts`. Implementation approach per task: `.10x/decisions/senior-engineer/users-tests-rewrite.md`. Strategy + alternatives: `.10x/adrs/001-user-tests-strategy.md`. Task order: `.10x/decisions/engineering-manager/users-tests-rewrite.md`.
+All four user spec files rewritten/created and verified: 11 files / 88 tests green, `tsc --noEmit` 0 errors, lint clean on changed files, Prettier applied. What was built: `.10x/decisions/sde/users-tests-rewrite.md`; verification + remaining gaps: `.10x/decisions/qa/users-tests-rewrite.md`; strategy: `.10x/adrs/001-user-tests-strategy.md`.
 
-Constraints: tests only — do not modify production code or the uncommitted `version` refactor. Verify with `npm test`, `npx tsc --noEmit`, `npm run lint`. Repository spec must `vi.mock` `src/prisma/db.js` (real client needs DATABASE_URL at import); use `vi.hoisted` + `resetAllMocks` per test.
+For the user:
+- Test files are uncommitted, alongside the still-uncommitted `version` Date→number refactor (`user.entity.ts`, `prisma-user.repository.ts`, `src/prisma/contract.*`) — commit them together when ready.
+- Before deploy: the new `version Int` column needs a migration/backfill; `prisma-user.repository.ts:30` is over Prettier width (production WIP, deliberately untouched).
+- Follow-ups: real-DB/e2e coverage for the repository, DTO validation tests.
 
 ## Handoff History
+
+### Senior Engineer → SDE (2026-12-11)
+Scope confirmed (full module + new repository spec). Approach per task in `.10x/decisions/senior-engineer/users-tests-rewrite.md`; constraints: tests only, `vi.mock` the db singleton, verify with test/tsc/lint. Executed as planned.
 
 ### Discovery → Senior Engineer (2026-12-11)
 

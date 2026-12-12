@@ -3,7 +3,7 @@
 ## Active features
 | Slug | Description | Status |
 |------|-------------|--------|
-| `users-tests-rewrite` | Rewrite all user-related tests to match current code (numeric version, `__tests__/` layout) | awaiting scope confirmation |
+| `users-tests-rewrite` | Rewrite all user-related tests to match current code (numeric version, `__tests__/` layout) | done 2026-12-11 — 88 tests green |
 
 ## Cross-cutting principles
 - Test behavior, not implementation: entity specs assert invariants and state transitions; service specs assert orchestration outcomes and exception translation with a mocked repository contract.

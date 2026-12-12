@@ -1,6 +1,6 @@
 # Project Status — kiritsu
 
-**Phase:** Planning Complete — implementation in progress
+**Phase:** Implementation + Verification complete for `users-tests-rewrite` (tests-only change; no delivery phase needed)
 **Last updated:** 2026-12-11
 **Active feature:** `users-tests-rewrite` — rewrite all user-related tests to match current code (numeric `version` optimistic lock, specs moved into `__tests__/`). Scope confirmed by user: entity + service + controller specs rewritten, plus NEW PrismaUserRepository spec (mocked `db`). Strategy: ADR-001.
 
@@ -24,11 +24,18 @@
 |------|--------|
 | Discovery Protocol | done |
 | Clarify scope of "todos os testes user" | done — full module + new repository spec |
-| 1. Rewrite entity spec | in progress |
-| 2. Rewrite service spec | pending |
-| 3. Rewrite controller spec | pending |
-| 4. New repository spec | pending |
-| 5. Verify (test + typecheck + lint) | pending |
+| 1. Rewrite entity spec (20 tests) | done |
+| 2. Rewrite service spec (27 tests) | done |
+| 3. Rewrite controller spec (6 tests) | done |
+| 4. New repository spec (12 tests) | done |
+| 5. Verify (test + typecheck + lint + prettier) | done — 11 files / 88 tests green, tsc 0 errors |
+
+## Test results (2026-12-11)
+
+- `npm test`: 11 files / 88 tests passing (baseline was 35 tests, 2 files failing).
+- `npx tsc --noEmit`: 0 errors (baseline 13).
+- Lint: clean on changed files; 2 pre-existing warnings in organizations scaffold.
+- Test files left uncommitted alongside the user's `version` refactor WIP; state files committed.
 
 ## Blockers
 
