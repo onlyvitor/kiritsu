@@ -1,9 +1,9 @@
-import { db } from '../../prisma/db.js';
 import type { Models } from '../../prisma/contract.d.js';
+import { db } from '../../prisma/db.js';
 import { DomainException } from '../../shared/domain.exception.js';
 import { User } from '../domain/entities/user.entity.js';
 import { SystemRole } from '../domain/entities/userRole.enum.js';
-import { UserRepository } from '../domain/repository/user.repository.js';
+import type { UserRepository } from '../domain/repository/user.repository.js';
 
 type PersistedUserRow = Omit<
   Models.public_User,
@@ -56,6 +56,11 @@ export class PrismaUserRepository implements UserRepository {
         'NOT_FOUND',
       );
     }
+  }
+
+  async findAll(): Promise<User[]> {
+    const rows = await db.orm.public.User.all();
+    return rows.map((row) => this.toUser(row));
   }
 
   async findById(id: string): Promise<User | null> {
