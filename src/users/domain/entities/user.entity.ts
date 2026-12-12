@@ -15,9 +15,9 @@ export type UserPersistenceProps = {
   username: string;
   systemRole: SystemRole;
   passwordHash: string;
-  version: number;
   createdAt: Date;
   updatedAt: Date;
+  version: number;
 };
 
 export class User {
@@ -111,7 +111,7 @@ export class User {
       props.passwordHash,
       now,
       now,
-      0,
+      1,
     );
   }
 

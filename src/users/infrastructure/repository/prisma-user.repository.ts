@@ -26,20 +26,23 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async update(entity: User): Promise<void> {
-    const row = await db.orm.public.User.where({ id: entity.id, version: entity.version }).update({
-      email: entity.email,
-      username: entity.username,
-      systemRole: entity.systemRole,
-      passwordHash: entity.passwordHash,
-      updatedAt: entity.updatedAt,
-      version: entity.version + 1,
+    await db.transaction(async (tx) => {
+      const row = await tx.orm.public.User.where({ id: entity.id, version: entity.version }).update({
+        email: entity.email,
+        username: entity.username,
+        systemRole: entity.systemRole,
+        passwordHash: entity.passwordHash,
+        updatedAt: entity.updatedAt,
+        version: entity.version + 1,
+      });
+
+      if (!row) {
+        throw new DomainException(
+          `User ${entity.id} does not exist or was modified`,
+          'CONFLICT',
+        );
+      }
     });
-    if (!row) {
-      throw new DomainException(
-        `User ${entity.id} does not exist`,
-        'NOT_FOUND',
-      );
-    }
   }
 
   async delete(entity: User): Promise<void> {
