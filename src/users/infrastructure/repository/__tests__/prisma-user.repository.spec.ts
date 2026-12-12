@@ -1,9 +1,9 @@
-import { DomainException } from '../../../shared/domain.exception.js';
+import { DomainException } from '../../../../shared/domain.exception.js';
 import {
   User,
   type UserPersistenceProps,
-} from '../../domain/entities/user.entity.js';
-import { SystemRole } from '../../domain/entities/userRole.enum.js';
+} from '../../../domain/entities/user.entity.js';
+import { SystemRole } from '../../../domain/entities/userRole.enum.js';
 import { PrismaUserRepository } from '../prisma-user.repository.js';
 
 // The real db module builds a Postgres client at import time (DATABASE_URL),
@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
 }));
 
-vi.mock('../../../prisma/db.js', () => ({
+vi.mock('../../../../prisma/db.js', () => ({
   db: {
     orm: { public: { User: mocks.user } },
     transaction: mocks.transaction,
