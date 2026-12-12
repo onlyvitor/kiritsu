@@ -97,6 +97,34 @@ describe('User entity', () => {
     expect(user.updatedAt).toEqual(updatedAt);
   });
 
+  it('keeps version at the loaded updatedAt while mutations bump updatedAt', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T10:00:00.000Z'));
+    const loadedAt = new Date('2026-12-01T09:00:00.000Z');
+    const user = User.fromPersistence({
+      id: '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
+      email: 'vitor@kiritsu.dev',
+      username: 'vitor',
+      systemRole: SystemRole.USER,
+      passwordHash: 'hashed-password',
+      createdAt: loadedAt,
+      updatedAt: loadedAt,
+    });
+
+    user.changeUsername('vitoraf');
+
+    expect(user.version).toEqual(loadedAt);
+    expect(user.updatedAt).toEqual(new Date('2026-12-01T10:00:00.000Z'));
+  });
+
+  it('sets version to the creation time on create', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T10:00:00.000Z'));
+    const user = User.create(validProps);
+
+    expect(user.version).toEqual(user.createdAt);
+  });
+
   it('changePasswordHash updates the hash and rejects empty values', () => {
     const user = User.create(validProps);
 

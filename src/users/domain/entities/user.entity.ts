@@ -28,6 +28,7 @@ export class User {
     private _passwordHash: string,
     private readonly _createdAt: Date,
     private _updatedAt: Date,
+    private readonly _version: Date,
   ) {}
 
   get id(): string {
@@ -56,6 +57,15 @@ export class User {
 
   get updatedAt(): Date {
     return this._updatedAt;
+  }
+
+  /**
+   * updatedAt as it was when the entity was loaded (or created). Mutations
+   * bump updatedAt but never version, so the repository can use it as the
+   * optimistic-lock version in its where clause.
+   */
+  get version(): Date {
+    return this._version;
   }
 
   changeEmail(newEmail: string): void {
@@ -105,6 +115,7 @@ export class User {
       props.passwordHash,
       now,
       now,
+      now,
     );
   }
 
@@ -116,6 +127,7 @@ export class User {
       props.systemRole,
       props.passwordHash,
       props.createdAt,
+      props.updatedAt,
       props.updatedAt,
     );
   }
