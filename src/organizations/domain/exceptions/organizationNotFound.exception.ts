@@ -1,4 +1,4 @@
-import { DomainException } from '../../../shared/domain.exception.js';
+import { DomainException } from '../../../shared/domain/exceptions/domain.exception.js';
 
 export class OrganizationNotFoundException extends DomainException {
   constructor(message: string) {

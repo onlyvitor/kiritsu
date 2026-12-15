@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DomainException } from '../../shared/domain.exception.js';
+import { DomainException } from '../../shared/domain/exceptions/domain.exception.js';
 import { User } from '../domain/entities/user.entity.js';
 import {
   USER_REPOSITORY,

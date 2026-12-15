@@ -1,6 +1,6 @@
 import type { Models } from '../../../prisma/contract.d.js';
 import { db } from '../../../prisma/db.js';
-import { DomainException } from '../../../shared/domain.exception.js';
+import { DomainException } from '../../../shared/domain/exceptions/domain.exception.js';
 import { User } from '../../domain/entities/user.entity.js';
 import { SystemRole } from '../../domain/entities/userRole.enum.js';
 import type { UserRepository } from '../../domain/repository/user.repository.js';

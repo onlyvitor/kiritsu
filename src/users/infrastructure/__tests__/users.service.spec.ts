@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { DomainException } from '../../../shared/domain.exception.js';
+import { DomainException } from '../../../shared/domain/exceptions/domain.exception.js';
 import {
   User,
   type UserPersistenceProps,
