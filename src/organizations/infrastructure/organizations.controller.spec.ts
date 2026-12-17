@@ -8,7 +8,9 @@ describe('OrganizationsController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [OrganizationsController],
-      providers: [OrganizationsService],
+      providers: [
+        { provide: OrganizationsService, useValue: { addMember: vi.fn() } },
+      ],
     }).compile();
 
     controller = module.get<OrganizationsController>(OrganizationsController);

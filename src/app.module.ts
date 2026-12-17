@@ -3,7 +3,7 @@ import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { UsersModule } from './users/infrastructure/users.module.js';
-import { OrganizationsModule } from './organizations/organizations.module.js';
+import { OrganizationsModule } from './organizations/infrastructure/organizations.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
