@@ -10,3 +10,6 @@ export const db = postgres({
   contract,
   url: process.env['DATABASE_URL']!,
 });
+
+export type Database = typeof db;
+

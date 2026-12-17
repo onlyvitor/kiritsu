@@ -6,22 +6,20 @@ import {
 import { SystemRole } from '../../../domain/entities/userRole.enum.js';
 import { PrismaUserRepository } from '../prisma-user.repository.js';
 
-// The real db module builds a Postgres client at import time (DATABASE_URL),
-// so the whole module is replaced before the repository imports it.
-const mocks = vi.hoisted(() => ({
+const mocks = {
   user: { create: vi.fn(), all: vi.fn(), where: vi.fn() },
   userChain: { delete: vi.fn(), first: vi.fn() },
   txUser: { where: vi.fn() },
   txChain: { update: vi.fn() },
   transaction: vi.fn(),
-}));
+};
 
-vi.mock('../../../../prisma/db.js', () => ({
-  db: {
+function fakeDb(): ConstructorParameters<typeof PrismaUserRepository>[0] {
+  return {
     orm: { public: { User: mocks.user } },
     transaction: mocks.transaction,
-  },
-}));
+  } as unknown as ConstructorParameters<typeof PrismaUserRepository>[0];
+}
 
 const userId = '01900000-0000-7000-8000-000000000000';
 const otherUserId = '01900000-0000-7000-8000-000000000001';
@@ -79,7 +77,7 @@ describe('PrismaUserRepository', () => {
         cb: (tx: { orm: { public: { User: typeof mocks.txUser } } }) => unknown,
       ) => cb({ orm: { public: { User: mocks.txUser } } }),
     );
-    repository = new PrismaUserRepository();
+    repository = new PrismaUserRepository(fakeDb());
   });
 
   describe('create', () => {

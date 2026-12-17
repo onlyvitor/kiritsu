@@ -1,5 +1,5 @@
 import type { Models } from '../../../prisma/contract.d.js';
-import { db } from '../../../prisma/db.js';
+import type { Database } from '../../../prisma/db.js';
 import { DomainException } from '../../../shared/domain/exceptions/domain.exception.js';
 import { User } from '../../domain/entities/user.entity.js';
 import { SystemRole } from '../../domain/entities/userRole.enum.js';
@@ -11,8 +11,10 @@ type PersistedUserRow = Omit<
 >;
 
 export class PrismaUserRepository implements UserRepository {
+  constructor(private readonly db: Database) {}
+
   async create(entity: User): Promise<User> {
-    const row = await db.orm.public.User.create({
+    const row = await this.db.orm.public.User.create({
       id: entity.id,
       email: entity.email,
       username: entity.username,
@@ -26,7 +28,7 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async update(entity: User): Promise<void> {
-    await db.transaction(async (tx) => {
+    await this.db.transaction(async (tx) => {
       const row = await tx.orm.public.User.where({ id: entity.id, version: entity.version }).update({
         email: entity.email,
         username: entity.username,
@@ -46,7 +48,7 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async delete(entity: User): Promise<void> {
-    const row = await db.orm.public.User.where({ id: entity.id }).delete();
+    const row = await this.db.orm.public.User.where({ id: entity.id }).delete();
     if (!row) {
       throw new DomainException(
         `User ${entity.id} does not exist`,
@@ -56,17 +58,17 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async findAll(): Promise<User[]> {
-    const rows = await db.orm.public.User.all();
+    const rows = await this.db.orm.public.User.all();
     return rows.map((row) => this.toUser(row));
   }
 
   async findById(id: string): Promise<User | null> {
-    const row = await db.orm.public.User.where({ id }).first();
+    const row = await this.db.orm.public.User.where({ id }).first();
     return row ? this.toUser(row) : null;
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    const row = await db.orm.public.User.where({ email }).first();
+    const row = await this.db.orm.public.User.where({ email }).first();
     return row ? this.toUser(row) : null;
   }
 
