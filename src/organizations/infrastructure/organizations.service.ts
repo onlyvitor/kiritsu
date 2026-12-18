@@ -7,6 +7,9 @@ import {
 import { AddOrganizationMemberDto } from './dto/add-organization-member.dto.js';
 import { CreateOrganizationDto } from './dto/create-organization.dto.js';
 import { UpdateOrganizationDto } from './dto/update-organization.dto.js';
+import { OrganizationAlreadyExistsException } from './exceptions/organizationAlreadyExists.exception.js';
+import { Organization } from '../domain/entities/organization.entity.js';
+import { ResponseOrganizationDto } from './dto/response-organizaton.dto.js';
 
 @Injectable()
 export class OrganizationsService {
@@ -32,8 +35,21 @@ export class OrganizationsService {
       updatedAt: member.updatedAt,
     };
   }
-  create(createOrganizationDto: CreateOrganizationDto) {
-    return 'This action adds a new organization';
+
+  async create(createOrganizationDto: CreateOrganizationDto) {
+    const organization = await this.organizationRepository.findByName(createOrganizationDto.name);
+
+    if (organization) {
+      throw new OrganizationAlreadyExistsException('Organization with this name already exists');
+    }
+
+    const newOrganization : Organization = Organization.create({
+      name: createOrganizationDto.name
+    });
+
+    await this.organizationRepository.create(newOrganization);
+
+    return ResponseOrganizationDto.from(newOrganization);
   }
 
   findAll() {
