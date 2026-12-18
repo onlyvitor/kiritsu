@@ -1,8 +1,9 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
-import { Organization } from '../domain/entities/organization.entity.js';
-import { OrganizationRole } from '../domain/enums/organizationRole.enum.js';
-import type { OrganizationRepository } from '../domain/repository/organization.repository.js';
-import { OrganizationsService } from './organizations.service.js';
+import { Organization } from '../../domain/entities/organization.entity.js';
+import { OrganizationRole } from '../../domain/enums/organizationRole.enum.js';
+import { DuplicateOrganizationMemberException } from '../../domain/exceptions/duplicateOrganizationMember.exception.js';
+import { OrganizationNotFoundException } from '../../domain/exceptions/organizationNotFound.exception.js';
+import type { OrganizationRepository } from '../../domain/repository/organization.repository.js';
+import { OrganizationsService } from '../organizations.service.js';
 
 const organizationId = '01900000-0000-7000-8000-000000000000';
 const userId = '01900000-0000-7000-8000-000000000001';
@@ -48,7 +49,7 @@ describe('OrganizationsService.addMember', () => {
 
     await expect(
       service.addMember(organizationId, { userId }),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(DuplicateOrganizationMemberException);
     expect(repository.addMember).not.toHaveBeenCalled();
   });
 
@@ -56,6 +57,6 @@ describe('OrganizationsService.addMember', () => {
     repository.findByIdWithMembers.mockResolvedValue(null);
     await expect(
       service.addMember(organizationId, { userId }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(OrganizationNotFoundException);
   });
 });

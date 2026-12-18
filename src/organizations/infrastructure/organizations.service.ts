@@ -1,11 +1,5 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { DomainException } from '../../shared/domain/exceptions/domain.exception.js';
+import { Inject, Injectable } from '@nestjs/common';
+import { OrganizationNotFoundException } from '../domain/exceptions/organizationNotFound.exception.js';
 import {
   ORGANIZATION_REPOSITORY,
   type OrganizationRepository,
@@ -24,26 +18,12 @@ export class OrganizationsService {
   async addMember(organizationId: string, dto: AddOrganizationMemberDto) {
     const organization =
       await this.organizationRepository.findByIdWithMembers(organizationId);
-    if (!organization) throw new NotFoundException('Organization not found');
-
-    let member;
-    try {
-      member = organization.addMember(dto.userId, dto.role);
-      await this.organizationRepository.addMember(organization, member);
-    } catch (error) {
-      if (error instanceof DomainException) {
-        if (error.code === 'DUPLICATE_ORGANIZATION_MEMBER') {
-          throw new ConflictException(error.message);
-        }
-        if (error.code === 'NOT_FOUND') {
-          throw new NotFoundException(error.message);
-        }
-        if (error.code === 'INVALID_USER' || error.code === 'INVALID_MEMBER') {
-          throw new BadRequestException(error.message);
-        }
-      }
-      throw error;
+    if (!organization) {
+      throw new OrganizationNotFoundException('Organization not found');
     }
+
+    const member = organization.addMember(dto.userId, dto.role);
+    await this.organizationRepository.addMember(organization, member);
     return {
       userId: member.userId,
       organizationId: member.organizationId,
