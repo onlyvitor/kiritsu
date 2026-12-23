@@ -6,6 +6,7 @@ export const ORGANIZATION_REPOSITORY = Symbol('ORGANIZATION_REPOSITORY');
 
 export interface OrganizationRepository extends Repository<Organization> {
   findById(id: string): Promise<Organization | null>;
+  findAll(): Promise<Organization[]>;
   findByName(name: string): Promise<Organization | null>;
   findMembersByOrganizationId(organizationId: string): Promise<string[]>;
   findByIdWithMembers(id: string): Promise<Organization | null>;

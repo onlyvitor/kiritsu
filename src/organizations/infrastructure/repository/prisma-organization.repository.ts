@@ -1,3 +1,4 @@
+import { OrganizationAlreadyExistsException } from '../exceptions/organizationAlreadyExists.exception.js';
 import type { Models } from '../../../prisma/contract.d.js';
 import type { Database } from '../../../prisma/db.js';
 import { DomainException } from '../../../shared/domain/exceptions/domain.exception.js';
@@ -15,31 +16,48 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
   constructor(private readonly db: Database) {}
 
   async create(entity: Organization): Promise<Organization> {
-    const row = await this.db.orm.public.Organization.create({
-      id: entity.id,
-      name: entity.name,
-      createdAt: entity.createdAt,
-      updatedAt: entity.updatedAt,
-    });
-    return this.toOrganization(row);
+    try {
+      const row = await this.db.orm.public.Organization.create({
+        id: entity.id,
+        name: entity.name,
+        createdAt: entity.createdAt,
+        updatedAt: entity.updatedAt,
+      });
+      return this.toOrganization(row);
+    } catch (error) {
+      this.rethrowWriteError(error);
+    }
   }
 
   async update(entity: Organization): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      const row = await tx.orm.public.Organization.where({
-        id: entity.id,
-      }).update({
-        name: entity.name,
-        updatedAt: entity.updatedAt,
-      });
+    try {
+      await this.db.transaction(async (tx) => {
+        const row = await tx.orm.public.Organization.where({
+          id: entity.id,
+        }).update({
+          name: entity.name,
+          updatedAt: entity.updatedAt,
+        });
 
-      if (!row) {
-        throw new DomainException(
-          `Organization ${entity.id} does not exist`,
-          'NOT_FOUND',
-        );
-      }
-    });
+        if (!row) {
+          throw new DomainException(
+            `Organization ${entity.id} does not exist`,
+            'NOT_FOUND',
+          );
+        }
+      });
+    } catch (error) {
+      this.rethrowWriteError(error);
+    }
+  }
+
+  private rethrowWriteError(error: unknown): never {
+    if (this.databaseErrorCode(error) === '23505') {
+      throw new OrganizationAlreadyExistsException(
+        'Organization with this name already exists',
+      );
+    }
+    throw error;
   }
 
   async delete(entity: Organization): Promise<void> {

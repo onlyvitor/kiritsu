@@ -105,3 +105,81 @@ describe('PrismaOrganizationRepository membership', () => {
     });
   });
 });
+
+describe('PrismaOrganizationRepository CRUD writes', () => {
+  const chain = { update: vi.fn(), delete: vi.fn() };
+  const table = { create: vi.fn(), where: vi.fn(() => chain) };
+  const transaction = vi.fn(
+    async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback({ orm: { public: { Organization: table } } }),
+  );
+  const repository = new PrismaOrganizationRepository({
+    orm: { public: { Organization: table } },
+    transaction,
+  } as unknown as ConstructorParameters<
+    typeof PrismaOrganizationRepository
+  >[0]);
+  const organization = Organization.fromPersistence({
+    id: organizationId,
+    name: 'Kiritsu',
+    createdAt: date,
+    updatedAt: date,
+  });
+
+  beforeEach(() => vi.resetAllMocks());
+
+  it('persists the supplied fields on create', async () => {
+    table.create.mockResolvedValue({
+      id: organizationId,
+      name: 'Kiritsu',
+      createdAt: date,
+      updatedAt: date,
+    });
+    await expect(repository.create(organization)).resolves.toMatchObject({
+      id: organizationId,
+      name: 'Kiritsu',
+    });
+    expect(table.create).toHaveBeenCalledWith({
+      id: organizationId,
+      name: 'Kiritsu',
+      createdAt: date,
+      updatedAt: date,
+    });
+  });
+
+  it.each(['create', 'update'] as const)(
+    '%s translates concurrent unique violations',
+    async (method) => {
+      const failure = { cause: { code: '23505' } };
+      table.create.mockRejectedValue(failure);
+      chain.update.mockRejectedValue(failure);
+      await expect(repository[method](organization)).rejects.toThrow(
+        'Organization with this name already exists',
+      );
+    },
+  );
+
+  it.each(['create', 'update'] as const)(
+    '%s propagates unrelated database errors',
+    async (method) => {
+      const failure = new Error('Database unavailable');
+      table.create.mockRejectedValue(failure);
+      chain.update.mockRejectedValue(failure);
+      await expect(repository[method](organization)).rejects.toBe(failure);
+    },
+  );
+
+  it('reports an organization deleted before update', async () => {
+    chain.update.mockResolvedValue(null);
+    await expect(repository.update(organization)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('reports an organization deleted before delete', async () => {
+    chain.delete.mockResolvedValue(null);
+    await expect(repository.delete(organization)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+});
