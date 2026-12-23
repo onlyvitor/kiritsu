@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DomainException } from '../../shared/domain/exceptions/domain.exception.js';
+import { UserNotFoundException } from '../domain/exceptions/userNotFound.exception.js';
 import { User } from '../domain/entities/user.entity.js';
 import {
   USER_REPOSITORY,
@@ -9,10 +9,7 @@ import { CreateUserDto } from './dto/create-user.dto.js';
 import { ResponseUserDTO } from './dto/response-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { EmailAlreadyInUseException } from './exceptions/emailAlreadyInUse.exception.js';
-import { InvalidUserDataException } from './exceptions/invalidUserData.exception.js';
 import { InvalidUserIdException } from './exceptions/invalidUserId.exception.js';
-import { UserNotFoundException } from './exceptions/userNotFound.exception.js';
-import { UserWasModifiedException } from './exceptions/userWasModified.exception.js';
 import { hashPassword } from './passwordHasher.js';
 
 const UUID_V7_PATTERN =
@@ -29,13 +26,11 @@ export class UsersService {
     await this.ensureEmailIsFree(createUserDto.email);
 
     const passwordHash = await hashPassword(createUserDto.password);
-    const user = this.applyDomainRules(() =>
-      User.create({
-        email: createUserDto.email,
-        username: createUserDto.username,
-        passwordHash,
-      }),
-    );
+    const user = User.create({
+      email: createUserDto.email,
+      username: createUserDto.username,
+      passwordHash,
+    });
 
     const created = await this.userRepository.create(user);
     return ResponseUserDTO.from(created);
@@ -69,41 +64,23 @@ export class UsersService {
         ? await hashPassword(updateUserDto.password)
         : undefined;
 
-    this.applyDomainRules(() => {
-      if (updateUserDto.email !== undefined) {
-        user.changeEmail(updateUserDto.email);
-      }
-      if (updateUserDto.username !== undefined) {
-        user.changeUsername(updateUserDto.username);
-      }
-      if (passwordHash !== undefined) {
-        user.changePasswordHash(passwordHash);
-      }
-    });
+    if (updateUserDto.email !== undefined) {
+      user.changeEmail(updateUserDto.email);
+    }
+    if (updateUserDto.username !== undefined) {
+      user.changeUsername(updateUserDto.username);
+    }
+    if (passwordHash !== undefined) {
+      user.changePasswordHash(passwordHash);
+    }
 
-    await this.persist(() => this.userRepository.update(user), user.id);
+    await this.userRepository.update(user);
     return ResponseUserDTO.from(user);
   }
 
   async remove(id: string): Promise<void> {
     const user = await this.getUserOrFail(id);
-    await this.persist(() => this.userRepository.delete(user), user.id);
-  }
-
-  private async persist(write: () => Promise<void>, id: string): Promise<void> {
-    try {
-      await write();
-    } catch (error) {
-      if (error instanceof DomainException) {
-        if (error.code === 'CONFLICT') {
-          throw new UserWasModifiedException(id);
-        }
-        if (error.code === 'NOT_FOUND') {
-          throw new UserNotFoundException(id);
-        }
-      }
-      throw error;
-    }
+    await this.userRepository.delete(user);
   }
 
   private async getUserOrFail(id: string): Promise<User> {
@@ -121,17 +98,6 @@ export class UsersService {
     const existing = await this.userRepository.findByEmail(email);
     if (existing) {
       throw new EmailAlreadyInUseException(email);
-    }
-  }
-
-  private applyDomainRules<T>(rules: () => T): T {
-    try {
-      return rules();
-    } catch (error) {
-      if (error instanceof DomainException) {
-        throw new InvalidUserDataException(error.message);
-      }
-      throw error;
     }
   }
 }
