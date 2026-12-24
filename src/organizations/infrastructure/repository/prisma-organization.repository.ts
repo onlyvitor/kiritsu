@@ -34,15 +34,17 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
       await this.db.transaction(async (tx) => {
         const row = await tx.orm.public.Organization.where({
           id: entity.id,
+          version: entity.version,
         }).update({
+          version: entity.version + 1,
           name: entity.name,
           updatedAt: entity.updatedAt,
         });
 
         if (!row) {
           throw new DomainException(
-            `Organization ${entity.id} does not exist`,
-            'NOT_FOUND',
+            `Organization ${entity.id} was modified or deleted`,
+            'CONFLICT',
           );
         }
       });
@@ -63,11 +65,12 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
   async delete(entity: Organization): Promise<void> {
     const row = await this.db.orm.public.Organization.where({
       id: entity.id,
+      version: entity.version,
     }).delete();
     if (!row) {
       throw new DomainException(
-        `Organization ${entity.id} does not exist`,
-        'NOT_FOUND',
+        `Organization ${entity.id} was modified or deleted`,
+        'CONFLICT',
       );
     }
   }
@@ -110,6 +113,7 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
     });
     return Organization.fromPersistence({
       id: row.id,
+      version: row.version,
       name: row.name,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -131,13 +135,15 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
       await this.db.transaction(async (tx) => {
         const row = await tx.orm.public.Organization.where({
           id: organization.id,
+          version: organization.version,
         }).update({
+          version: organization.version + 1,
           updatedAt: organization.updatedAt,
         });
         if (!row) {
           throw new DomainException(
-            `Organization ${organization.id} does not exist`,
-            'NOT_FOUND',
+            `Organization ${organization.id} was modified or deleted`,
+            'CONFLICT',
           );
         }
         await tx.orm.public.OrganizationMember.create({
@@ -188,6 +194,7 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
   private toOrganization(row: PersistedOrganizationRow): Organization {
     return Organization.fromPersistence({
       id: row.id,
+      version: row.version,
       name: row.name,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

@@ -76,6 +76,7 @@ describe('PrismaOrganizationRepository membership', () => {
 
     expect(transaction).toHaveBeenCalledOnce();
     expect(organizationChain.update).toHaveBeenCalledWith({
+      version: 1,
       updatedAt: organization.updatedAt,
     });
     expect(memberTable.create).toHaveBeenCalledWith({
@@ -172,14 +173,18 @@ describe('PrismaOrganizationRepository CRUD writes', () => {
   it('reports an organization deleted before update', async () => {
     chain.update.mockResolvedValue(null);
     await expect(repository.update(organization)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
+      code: 'CONFLICT',
     });
   });
 
-  it('reports an organization deleted before delete', async () => {
+  it('rejects deletion with a stale version', async () => {
     chain.delete.mockResolvedValue(null);
     await expect(repository.delete(organization)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
+      code: 'CONFLICT',
+    });
+    expect(table.where).toHaveBeenCalledWith({
+      id: organizationId,
+      version: organization.version,
     });
   });
 });

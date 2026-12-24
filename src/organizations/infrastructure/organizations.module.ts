@@ -5,10 +5,17 @@ import { PrismaOrganizationRepository } from './repository/prisma-organization.r
 import { OrganizationsService } from './organizations.service.js';
 import { OrganizationsController } from './organizations.controller.js';
 
+import { ORGANIZATION_GROUP_REPOSITORY } from '../domain/repository/organizationGroup.repository.js';
+import { PrismaOrganizationsGroupsRepository } from './repository/prisma-organizations-groups.repository.js';
+
 @Module({
   controllers: [OrganizationsController],
   providers: [
     OrganizationsService,
+    {
+      provide: ORGANIZATION_GROUP_REPOSITORY,
+      useFactory: () => new PrismaOrganizationsGroupsRepository(db),
+    },
     {
       provide: ORGANIZATION_REPOSITORY,
       useFactory: () => new PrismaOrganizationRepository(db),

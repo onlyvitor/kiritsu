@@ -18,6 +18,7 @@ export type OrganizationPersistenceProps = {
   name: string;
   createdAt: Date;
   updatedAt: Date;
+  version?: number;
   members?: OrganizationMember[];
   groups?: OrganizationGroup[];
 };
@@ -30,6 +31,7 @@ export class Organization {
     private _updatedAt: Date,
     private _members: OrganizationMember[],
     private _groups: OrganizationGroup[],
+    readonly version: number = 0,
   ) {}
 
   get id(): string {
@@ -229,6 +231,7 @@ export class Organization {
       props.updatedAt,
       props.members ? [...props.members] : [],
       props.groups ? [...props.groups] : [],
+      props.version ?? 0,
     );
   }
 }
