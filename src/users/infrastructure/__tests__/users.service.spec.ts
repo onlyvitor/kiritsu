@@ -9,6 +9,8 @@ import { DomainException } from '../../../shared/domain/exceptions/domain.except
 import { TooLongException } from '../../domain/exceptions/tooLong.exception.js';
 import { UserNotFoundException } from '../../domain/exceptions/userNotFound.exception.js';
 import { USER_REPOSITORY } from '../../domain/repository/user.repository.js';
+import { PASSWORD_HASHER } from '../../domain/password-hasher.js';
+import { BcryptPasswordHasher } from '../passwordHasher.js';
 import { ResponseUserDTO } from '../dto/response-user.dto.js';
 import { EmailAlreadyInUseException } from '../exceptions/emailAlreadyInUse.exception.js';
 import { InvalidUserIdException } from '../exceptions/invalidUserId.exception.js';
@@ -51,7 +53,11 @@ describe('UsersService', () => {
     mocks = repositoryMock();
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [UsersService, { provide: USER_REPOSITORY, useValue: mocks }],
+      providers: [
+        UsersService,
+        { provide: USER_REPOSITORY, useValue: mocks },
+        { provide: PASSWORD_HASHER, useClass: BcryptPasswordHasher },
+      ],
     }).compile();
 
     service = module.get<UsersService>(UsersService);

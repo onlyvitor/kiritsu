@@ -2,6 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { UserNotFoundException } from '../domain/exceptions/userNotFound.exception.js';
 import { User } from '../domain/entities/user.entity.js';
 import {
+  PASSWORD_HASHER,
+  type PasswordHasher,
+} from '../domain/password-hasher.js';
+import {
   USER_REPOSITORY,
   type UserRepository,
 } from '../domain/repository/user.repository.js';
@@ -10,7 +14,6 @@ import { ResponseUserDTO } from './dto/response-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { EmailAlreadyInUseException } from './exceptions/emailAlreadyInUse.exception.js';
 import { InvalidUserIdException } from './exceptions/invalidUserId.exception.js';
-import { hashPassword } from './passwordHasher.js';
 
 const UUID_V7_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -20,17 +23,14 @@ export class UsersService {
   constructor(
     @Inject(USER_REPOSITORY)
     private readonly userRepository: UserRepository,
+    @Inject(PASSWORD_HASHER)
+    private readonly passwordHasher: PasswordHasher,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<ResponseUserDTO> {
     await this.ensureEmailIsFree(createUserDto.email);
 
-    const passwordHash = await hashPassword(createUserDto.password);
-    const user = User.create({
-      email: createUserDto.email,
-      username: createUserDto.username,
-      passwordHash,
-    });
+    const user = await User.create(createUserDto, this.passwordHasher);
 
     const created = await this.userRepository.create(user);
     return ResponseUserDTO.from(created);
@@ -59,19 +59,14 @@ export class UsersService {
       await this.ensureEmailIsFree(updateUserDto.email);
     }
 
-    const passwordHash =
-      updateUserDto.password !== undefined
-        ? await hashPassword(updateUserDto.password)
-        : undefined;
-
     if (updateUserDto.email !== undefined) {
       user.changeEmail(updateUserDto.email);
     }
     if (updateUserDto.username !== undefined) {
       user.changeUsername(updateUserDto.username);
     }
-    if (passwordHash !== undefined) {
-      user.changePasswordHash(passwordHash);
+    if (updateUserDto.password !== undefined) {
+      await user.changePassword(updateUserDto.password, this.passwordHasher);
     }
 
     await this.userRepository.update(user);
