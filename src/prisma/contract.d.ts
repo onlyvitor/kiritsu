@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'acca4aa5acf266b5b7abb6f2132a4e6bd4b1f45a352ef21babea04a6e0172b01'>;
+  StorageHashBase<'a3e722740182ed398aa5b89278041f2d6df7c29c29a6db7cd4ca05814e96b606'>;
 export type ExecutionHash =
   ExecutionHashBase<'9ac596dd48f9cc2439aac7f0421bb8dcb7c2bd4c8740cba56696c76376a42290'>;
 export type ProfileHash =
@@ -338,6 +338,7 @@ export namespace Models {
     id: FieldOutputTypes['public']['Organization']['id'];
     name: FieldOutputTypes['public']['Organization']['name'];
     updatedAt: FieldOutputTypes['public']['Organization']['updatedAt'];
+    version: FieldOutputTypes['public']['Organization']['version'];
     groupMembers: public_OrganizationGroupMember[];
     groups: public_OrganizationGroup[];
     members: public_OrganizationMember[];
@@ -350,6 +351,7 @@ export namespace Models {
     name: FieldOutputTypes['public']['OrganizationGroup']['name'];
     organizationId: FieldOutputTypes['public']['OrganizationGroup']['organizationId'];
     updatedAt: FieldOutputTypes['public']['OrganizationGroup']['updatedAt'];
+    version: FieldOutputTypes['public']['OrganizationGroup']['version'];
     members: public_OrganizationGroupMember[];
     organization: public_Organization;
     readonly [RelationKeys]?: 'members' | 'organization';
@@ -360,9 +362,10 @@ export namespace Models {
     organizationId: FieldOutputTypes['public']['OrganizationGroupMember']['organizationId'];
     userId: FieldOutputTypes['public']['OrganizationGroupMember']['userId'];
     group: public_OrganizationGroup;
+    member: public_OrganizationMember;
     organization: public_Organization;
     user: public_User;
-    readonly [RelationKeys]?: 'group' | 'organization' | 'user';
+    readonly [RelationKeys]?: 'group' | 'member' | 'organization' | 'user';
   };
   export type public_OrganizationMember = {
     createdAt: FieldOutputTypes['public']['OrganizationMember']['createdAt'];
@@ -370,9 +373,10 @@ export namespace Models {
     role: FieldOutputTypes['public']['OrganizationMember']['role'];
     updatedAt: FieldOutputTypes['public']['OrganizationMember']['updatedAt'];
     userId: FieldOutputTypes['public']['OrganizationMember']['userId'];
+    groupMemberships: public_OrganizationGroupMember[];
     organization: public_Organization;
     user: public_User;
-    readonly [RelationKeys]?: 'organization' | 'user';
+    readonly [RelationKeys]?: 'groupMemberships' | 'organization' | 'user';
   };
   export type public_User = {
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
@@ -445,9 +449,19 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly version: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['name'] }];
               indexes: readonly [];
               foreignKeys: readonly [];
             };
@@ -489,6 +503,16 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly nullable: false;
                   readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly version: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
                   readonly many: false;
                 };
               };
@@ -566,6 +590,12 @@ type ContractBase = Omit<
                   readonly columns: readonly ['userId'];
                   readonly unique: false;
                 },
+                {
+                  readonly name: 'OrganizationGroupMember_userId_organizationId_idx_d777e15d';
+                  readonly prefix: 'OrganizationGroupMember_userId_organizationId_idx';
+                  readonly columns: readonly ['userId', 'organizationId'];
+                  readonly unique: false;
+                },
               ];
               foreignKeys: readonly [
                 {
@@ -602,6 +632,18 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'Organization';
                     readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'OrganizationGroupMember';
+                    readonly columns: readonly ['userId', 'organizationId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'OrganizationMember';
+                    readonly columns: readonly ['userId', 'organizationId'];
                   };
                 },
               ];
@@ -818,6 +860,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly version: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
             };
             readonly relations: {
               readonly groupMembers: {
@@ -862,6 +908,7 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly version: { readonly column: 'version' };
               };
             };
           };
@@ -899,6 +946,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly version: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
             };
             readonly relations: {
               readonly members: {
@@ -935,6 +986,7 @@ type ContractBase = Omit<
                 readonly name: { readonly column: 'name' };
                 readonly organizationId: { readonly column: 'organizationId' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly version: { readonly column: 'version' };
               };
             };
           };
@@ -972,6 +1024,18 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['groupId'];
                   readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly member: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'OrganizationMember';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId', 'organizationId'];
+                  readonly targetFields: readonly ['userId', 'organizationId'];
                 };
               };
               readonly organization: {
@@ -1039,6 +1103,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly groupMemberships: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'OrganizationGroupMember';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['userId', 'organizationId'];
+                  readonly targetFields: readonly ['userId', 'organizationId'];
+                };
+              };
               readonly organization: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;

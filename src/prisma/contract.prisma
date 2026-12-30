@@ -26,8 +26,9 @@ model User {
 }
 
 model Organization {
+  version Int @default(0)
   id           Uuid                      @id
-  name         String
+  name         String                    @unique
   createdAt    temporal.CreatedAt
   updatedAt    temporal.UpdatedAt
   members      OrganizationMember[]
@@ -44,10 +45,13 @@ model OrganizationMember {
   user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  groupMemberships OrganizationGroupMember[]
+
   @@id([userId, organizationId])
 }
 
 model OrganizationGroup {
+  version Int @default(0)
   id             Uuid                      @id
   organizationId Uuid
   name           String
@@ -68,6 +72,8 @@ model OrganizationGroupMember {
   group          OrganizationGroup  @relation(fields: [groupId], references: [id], onDelete: Cascade)
   user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  member OrganizationMember @relation(fields: [userId, organizationId], references: [userId, organizationId], onDelete: Cascade)
 
   @@id([groupId, userId])
 }

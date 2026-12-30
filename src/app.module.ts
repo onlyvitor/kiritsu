@@ -1,11 +1,14 @@
+import 'dotenv/config';
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
 import { createObserveModule } from '@nestjs/observe';
-import { DomainExceptionFilter } from './shared/infrastructure/domain.exception.filter.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
-import { UsersModule } from './users/infrastructure/users.module.js';
+import { AuthModule } from './auth/auth.module.js';
 import { OrganizationsModule } from './organizations/infrastructure/organizations.module.js';
+import { DomainExceptionFilter } from './shared/infrastructure/domain.exception.filter.js';
+import { UsersModule } from './users/infrastructure/users.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -19,8 +22,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
       serviceId: 'kiritsu',
     }),
+    ConfigModule,
     UsersModule,
     OrganizationsModule,
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [

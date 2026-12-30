@@ -1,4 +1,5 @@
 import { randomUUIDv7 } from 'crypto';
+import type { PasswordHasher } from '../password-hasher.js';
 import { TooLongException } from '../exceptions/tooLong.exception.js';
 import { SystemRole } from './userRole.enum.js';
 import { NotNullException } from '../../../shared/domain/exceptions/notNullParam.exception.js';
@@ -6,7 +7,7 @@ import { NotNullException } from '../../../shared/domain/exceptions/notNullParam
 export type CreateUserProps = {
   email: string;
   username: string;
-  passwordHash: string;
+  password: string;
 };
 
 export type UserPersistenceProps = {
@@ -85,22 +86,38 @@ export class User {
     this._updatedAt = new Date();
   }
 
-  changePasswordHash(newPasswordHash: string): void {
-    if (!newPasswordHash)
-      throw new NotNullException('passwordHash is required');
-    this._passwordHash = newPasswordHash;
+  async changePassword(
+    password: string,
+    hasher: PasswordHasher,
+  ): Promise<void> {
+    this._passwordHash = await User.hashPassword(password, hasher);
     this._updatedAt = new Date();
   }
 
-  static create(props: CreateUserProps): User {
+  checkPassword(password: string, hasher: PasswordHasher): Promise<boolean> {
+    return hasher.checkPassword(password, this._passwordHash);
+  }
+
+  private static async hashPassword(
+    password: string,
+    hasher: PasswordHasher,
+  ): Promise<string> {
+    if (!password) throw new NotNullException('password is required');
+    const passwordHash = await hasher.hash(password);
+    if (!passwordHash) throw new NotNullException('passwordHash is required');
+    return passwordHash;
+  }
+
+  static async create(
+    props: CreateUserProps,
+    hasher: PasswordHasher,
+  ): Promise<User> {
     if (!props.email) throw new NotNullException('email is required');
     if (!props.username) throw new NotNullException('username is required');
     if (props.username.length > 30) {
       throw new TooLongException('username couldnt be more than 30 characters');
     }
-    if (!props.passwordHash)
-      throw new NotNullException('passwordHash is required');
-
+    const passwordHash = await User.hashPassword(props.password, hasher);
     const now = new Date();
 
     return new User(
@@ -108,7 +125,7 @@ export class User {
       props.email,
       props.username,
       SystemRole.USER,
-      props.passwordHash,
+      passwordHash,
       now,
       now,
       1,

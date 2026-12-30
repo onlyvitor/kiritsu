@@ -1,12 +1,18 @@
 import { NotNullException } from '../../../../shared/domain/exceptions/notNullParam.exception.js';
 import { TooLongException } from '../../exceptions/tooLong.exception.js';
+import type { PasswordHasher } from '../../password-hasher.js';
 import { SystemRole } from '../userRole.enum.js';
 import { User, type UserPersistenceProps } from '../user.entity.js';
 
 const validProps = {
   email: 'vitor@kiritsu.dev',
   username: 'vitor',
-  passwordHash: 'hashed-password',
+  password: 'original-password',
+};
+
+const hasher = {
+  hash: vi.fn<PasswordHasher['hash']>(),
+  checkPassword: vi.fn<PasswordHasher['checkPassword']>(),
 };
 
 const persistedId = '0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
@@ -34,33 +40,42 @@ function persistedProps(
 }
 
 describe('User entity', () => {
+  beforeEach(() => {
+    hasher.hash.mockReset().mockResolvedValue('hashed-password');
+    hasher.checkPassword.mockReset();
+  });
+
   afterEach(() => {
     vi.useRealTimers();
   });
 
   describe('create', () => {
-    it('exposes the created state through getters', () => {
+    it('exposes the created state through getters', async () => {
       vi.useFakeTimers();
       vi.setSystemTime(createdAt);
-      const user = User.create(validProps);
+      const user = await User.create(validProps, hasher);
 
+      expect(hasher.hash).toHaveBeenCalledWith(validProps.password);
       expect(user.email).toBe(validProps.email);
       expect(user.username).toBe(validProps.username);
-      expect(user.passwordHash).toBe(validProps.passwordHash);
+      expect(user.passwordHash).toBe('hashed-password');
       expect(user.systemRole).toBe(SystemRole.USER);
       expect(user.createdAt).toEqual(createdAt);
       expect(user.updatedAt).toEqual(createdAt);
     });
 
-    it('starts the optimistic-lock version at 1', () => {
-      const user = User.create(validProps);
+    it('starts the optimistic-lock version at 1', async () => {
+      const user = await User.create(validProps, hasher);
 
       expect(user.version).toBe(1);
     });
 
-    it('assigns a fresh UUIDv7 to each user', () => {
-      const user = User.create(validProps);
-      const other = User.create({ ...validProps, email: 'outro@kiritsu.dev' });
+    it('assigns a fresh UUIDv7 to each user', async () => {
+      const user = await User.create(validProps, hasher);
+      const other = await User.create(
+        { ...validProps, email: 'outro@kiritsu.dev' },
+        hasher,
+      );
 
       expect(user.id).toMatch(UUID_V7_PATTERN);
       expect(other.id).toMatch(UUID_V7_PATTERN);
@@ -70,29 +85,32 @@ describe('User entity', () => {
     it.each([
       ['email', { ...validProps, email: '' }],
       ['username', { ...validProps, username: '' }],
-      ['passwordHash', { ...validProps, passwordHash: '' }],
-    ])('rejects an empty %s', (_field, props) => {
-      expect(() => User.create(props)).toThrow(NotNullException);
+      ['password', { ...validProps, password: '' }],
+    ])('rejects an empty %s', async (_field, props) => {
+      await expect(User.create(props, hasher)).rejects.toThrow(
+        NotNullException,
+      );
     });
 
-    it('rejects a username longer than 30 characters', () => {
-      expect(() =>
-        User.create({ ...validProps, username: 'a'.repeat(31) }),
-      ).toThrow(TooLongException);
+    it('rejects a username longer than 30 characters', async () => {
+      await expect(
+        User.create({ ...validProps, username: 'a'.repeat(31) }, hasher),
+      ).rejects.toThrow(TooLongException);
     });
 
-    it('accepts a username with exactly 30 characters', () => {
+    it('accepts a username with exactly 30 characters', async () => {
       const username = 'a'.repeat(30);
 
-      expect(User.create({ ...validProps, username }).username).toBe(username);
+      const user = await User.create({ ...validProps, username }, hasher);
+      expect(user.username).toBe(username);
     });
   });
 
   describe('changeEmail', () => {
-    it('updates the email and bumps updatedAt, keeping createdAt and version', () => {
+    it('updates the email and bumps updatedAt, keeping createdAt and version', async () => {
       vi.useFakeTimers();
       vi.setSystemTime(createdAt);
-      const user = User.create(validProps);
+      const user = await User.create(validProps, hasher);
 
       vi.setSystemTime(updatedAt);
       user.changeEmail('novo@kiritsu.dev');
@@ -103,8 +121,8 @@ describe('User entity', () => {
       expect(user.version).toBe(1);
     });
 
-    it('rejects an empty email without touching state', () => {
-      const user = User.create(validProps);
+    it('rejects an empty email without touching state', async () => {
+      const user = await User.create(validProps, hasher);
       const updatedAtBefore = user.updatedAt;
 
       expect(() => user.changeEmail('')).toThrow(NotNullException);
@@ -114,10 +132,10 @@ describe('User entity', () => {
   });
 
   describe('changeUsername', () => {
-    it('updates the username and bumps updatedAt', () => {
+    it('updates the username and bumps updatedAt', async () => {
       vi.useFakeTimers();
       vi.setSystemTime(createdAt);
-      const user = User.create(validProps);
+      const user = await User.create(validProps, hasher);
 
       vi.setSystemTime(updatedAt);
       user.changeUsername('vitoraf');
@@ -127,8 +145,8 @@ describe('User entity', () => {
       expect(user.createdAt).toEqual(createdAt);
     });
 
-    it('accepts a username with exactly 30 characters', () => {
-      const user = User.create(validProps);
+    it('accepts a username with exactly 30 characters', async () => {
+      const user = await User.create(validProps, hasher);
       const username = 'a'.repeat(30);
 
       user.changeUsername(username);
@@ -136,8 +154,8 @@ describe('User entity', () => {
       expect(user.username).toBe(username);
     });
 
-    it('rejects an empty username without touching state', () => {
-      const user = User.create(validProps);
+    it('rejects an empty username without touching state', async () => {
+      const user = await User.create(validProps, hasher);
       const updatedAtBefore = user.updatedAt;
 
       expect(() => user.changeUsername('')).toThrow(NotNullException);
@@ -145,8 +163,8 @@ describe('User entity', () => {
       expect(user.updatedAt).toBe(updatedAtBefore);
     });
 
-    it('rejects a username longer than 30 characters without touching state', () => {
-      const user = User.create(validProps);
+    it('rejects a username longer than 30 characters without touching state', async () => {
+      const user = await User.create(validProps, hasher);
       const updatedAtBefore = user.updatedAt;
 
       expect(() => user.changeUsername('a'.repeat(31))).toThrow(
@@ -158,10 +176,10 @@ describe('User entity', () => {
   });
 
   describe('changeSystemRole', () => {
-    it('updates the role and bumps updatedAt', () => {
+    it('updates the role and bumps updatedAt', async () => {
       vi.useFakeTimers();
       vi.setSystemTime(createdAt);
-      const user = User.create(validProps);
+      const user = await User.create(validProps, hasher);
 
       vi.setSystemTime(updatedAt);
       user.changeSystemRole(SystemRole.ADMIN);
@@ -170,8 +188,8 @@ describe('User entity', () => {
       expect(user.updatedAt).toEqual(updatedAt);
     });
 
-    it('rejects a falsy role without touching state', () => {
-      const user = User.create(validProps);
+    it('rejects a falsy role without touching state', async () => {
+      const user = await User.create(validProps, hasher);
 
       expect(() => user.changeSystemRole('' as SystemRole)).toThrow(
         NotNullException,
@@ -180,27 +198,49 @@ describe('User entity', () => {
     });
   });
 
-  describe('changePasswordHash', () => {
-    it('updates the hash and bumps updatedAt', () => {
+  describe('changePassword', () => {
+    it('updates the hash and bumps updatedAt', async () => {
       vi.useFakeTimers();
       vi.setSystemTime(createdAt);
-      const user = User.create(validProps);
+      const user = await User.create(validProps, hasher);
 
       vi.setSystemTime(updatedAt);
-      user.changePasswordHash('new-hashed-password');
+      hasher.hash.mockResolvedValueOnce('new-hashed-password');
+      await user.changePassword('new-password', hasher);
 
       expect(user.passwordHash).toBe('new-hashed-password');
       expect(user.updatedAt).toEqual(updatedAt);
     });
 
-    it('rejects an empty hash without touching state', () => {
-      const user = User.create(validProps);
+    it('rejects an empty password without touching state', async () => {
+      const user = await User.create(validProps, hasher);
       const updatedAtBefore = user.updatedAt;
 
-      expect(() => user.changePasswordHash('')).toThrow(NotNullException);
-      expect(user.passwordHash).toBe(validProps.passwordHash);
+      await expect(user.changePassword('', hasher)).rejects.toThrow(
+        NotNullException,
+      );
+      expect(user.passwordHash).toBe('hashed-password');
       expect(user.updatedAt).toBe(updatedAtBefore);
     });
+  });
+
+  describe('checkPassword', () => {
+    it.each([true, false])(
+      'returns the hasher result %s for a persisted user',
+      async (matches) => {
+        const user = User.fromPersistence(persistedProps());
+        hasher.checkPassword.mockResolvedValue(matches);
+
+        await expect(user.checkPassword('candidate', hasher)).resolves.toBe(
+          matches,
+        );
+        expect(hasher.checkPassword).toHaveBeenCalledWith(
+          'candidate',
+          'hashed-password',
+        );
+        expect(hasher.hash).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('fromPersistence', () => {
@@ -221,7 +261,7 @@ describe('User entity', () => {
   });
 
   describe('optimistic-lock version', () => {
-    it('never changes while the entity is mutated in memory', () => {
+    it('never changes while the entity is mutated in memory', async () => {
       vi.useFakeTimers();
       vi.setSystemTime(laterAt);
       const user = User.fromPersistence(persistedProps({ version: 7 }));
@@ -229,7 +269,8 @@ describe('User entity', () => {
       user.changeEmail('novo@kiritsu.dev');
       user.changeUsername('vitoraf');
       user.changeSystemRole(SystemRole.ADMIN);
-      user.changePasswordHash('new-hashed-password');
+      hasher.hash.mockResolvedValueOnce('new-hashed-password');
+      await user.changePassword('new-password', hasher);
 
       expect(user.version).toBe(7);
       expect(user.updatedAt).toEqual(laterAt);

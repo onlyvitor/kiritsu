@@ -1,22 +1,19 @@
-import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { DomainException } from '../../../shared/domain/exceptions/domain.exception.js';
 import {
   User,
   type UserPersistenceProps,
 } from '../../domain/entities/user.entity.js';
 import { SystemRole } from '../../domain/entities/userRole.enum.js';
+import { DomainException } from '../../../shared/domain/exceptions/domain.exception.js';
+import { TooLongException } from '../../domain/exceptions/tooLong.exception.js';
+import { UserNotFoundException } from '../../domain/exceptions/userNotFound.exception.js';
 import { USER_REPOSITORY } from '../../domain/repository/user.repository.js';
+import { PASSWORD_HASHER } from '../../domain/password-hasher.js';
+import { BcryptPasswordHasher } from '../passwordHasher.js';
 import { ResponseUserDTO } from '../dto/response-user.dto.js';
 import { EmailAlreadyInUseException } from '../exceptions/emailAlreadyInUse.exception.js';
-import { InvalidUserDataException } from '../exceptions/invalidUserData.exception.js';
 import { InvalidUserIdException } from '../exceptions/invalidUserId.exception.js';
-import { UserNotFoundException } from '../exceptions/userNotFound.exception.js';
-import { UserWasModifiedException } from '../exceptions/userWasModified.exception.js';
 import { UsersService } from '../users.service.js';
 
 const userId = '01900000-0000-7000-8000-000000000000';
@@ -56,7 +53,11 @@ describe('UsersService', () => {
     mocks = repositoryMock();
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [UsersService, { provide: USER_REPOSITORY, useValue: mocks }],
+      providers: [
+        UsersService,
+        { provide: USER_REPOSITORY, useValue: mocks },
+        { provide: PASSWORD_HASHER, useClass: BcryptPasswordHasher },
+      ],
     }).compile();
 
     service = module.get<UsersService>(UsersService);
@@ -115,12 +116,12 @@ describe('UsersService', () => {
       expect(mocks.create).not.toHaveBeenCalled();
     });
 
-    it('maps domain validation errors to InvalidUserDataException', async () => {
+    it('propagates domain validation errors', async () => {
       mocks.findByEmail.mockResolvedValue(null);
 
       await expect(
         service.create({ ...dto, username: 'a'.repeat(31) }),
-      ).rejects.toBeInstanceOf(InvalidUserDataException);
+      ).rejects.toBeInstanceOf(TooLongException);
       expect(mocks.create).not.toHaveBeenCalled();
     });
   });
@@ -249,12 +250,12 @@ describe('UsersService', () => {
       expect(mocks.update).not.toHaveBeenCalled();
     });
 
-    it('maps domain validation errors to InvalidUserDataException', async () => {
+    it('propagates domain validation errors', async () => {
       mocks.findById.mockResolvedValue(persistedUser());
 
       await expect(
         service.update(userId, { username: 'a'.repeat(31) }),
-      ).rejects.toBeInstanceOf(InvalidUserDataException);
+      ).rejects.toBeInstanceOf(TooLongException);
       expect(mocks.update).not.toHaveBeenCalled();
     });
 
@@ -274,26 +275,24 @@ describe('UsersService', () => {
       expect(mocks.findById).not.toHaveBeenCalled();
     });
 
-    it('maps a lost optimistic lock to UserWasModifiedException', async () => {
+    it('propagates a lost optimistic lock unchanged', async () => {
       mocks.findById.mockResolvedValue(persistedUser());
-      mocks.update.mockRejectedValue(
-        new DomainException('User was modified', 'CONFLICT'),
-      );
+      const failure = new DomainException('User was modified', 'CONFLICT');
+      mocks.update.mockRejectedValue(failure);
 
-      await expect(
-        service.update(userId, { username: 'novo' }),
-      ).rejects.toBeInstanceOf(UserWasModifiedException);
+      await expect(service.update(userId, { username: 'novo' })).rejects.toBe(
+        failure,
+      );
     });
 
-    it('maps a user deleted mid-update to UserNotFoundException', async () => {
+    it('propagates a user deleted mid-update unchanged', async () => {
       mocks.findById.mockResolvedValue(persistedUser());
-      mocks.update.mockRejectedValue(
-        new DomainException('User does not exist', 'NOT_FOUND'),
-      );
+      const failure = new DomainException('User does not exist', 'NOT_FOUND');
+      mocks.update.mockRejectedValue(failure);
 
-      await expect(
-        service.update(userId, { username: 'novo' }),
-      ).rejects.toBeInstanceOf(UserNotFoundException);
+      await expect(service.update(userId, { username: 'novo' })).rejects.toBe(
+        failure,
+      );
     });
 
     it('propagates unexpected repository errors unchanged', async () => {
@@ -334,35 +333,32 @@ describe('UsersService', () => {
       expect(mocks.delete).not.toHaveBeenCalled();
     });
 
-    it('maps a concurrent deletion to UserNotFoundException', async () => {
+    it('propagates a concurrent deletion unchanged', async () => {
       mocks.findById.mockResolvedValue(persistedUser());
-      mocks.delete.mockRejectedValue(
-        new DomainException('User does not exist', 'NOT_FOUND'),
-      );
+      const failure = new DomainException('User does not exist', 'NOT_FOUND');
+      mocks.delete.mockRejectedValue(failure);
 
-      await expect(service.remove(userId)).rejects.toBeInstanceOf(
-        UserNotFoundException,
-      );
+      await expect(service.remove(userId)).rejects.toBe(failure);
     });
   });
 
   describe('application exceptions', () => {
-    it('extends the generic Nest HTTP exceptions', () => {
-      expect(new UserNotFoundException(userId)).toBeInstanceOf(
-        NotFoundException,
-      );
-      expect(
-        new EmailAlreadyInUseException('vitor@kiritsu.dev'),
-      ).toBeInstanceOf(ConflictException);
-      expect(new InvalidUserIdException('123')).toBeInstanceOf(
-        BadRequestException,
-      );
-      expect(new InvalidUserDataException('invalid')).toBeInstanceOf(
-        BadRequestException,
-      );
-      expect(new UserWasModifiedException(userId)).toBeInstanceOf(
-        ConflictException,
-      );
+    it('uses the global domain filter for users that are not found', () => {
+      const exception = new UserNotFoundException(userId);
+
+      expect(exception).toBeInstanceOf(DomainException);
+      expect(exception.code).toBe('NOT_FOUND');
+      expect(exception.message).toBe(`User ${userId} not found`);
+    });
+
+    it('returns HTTP 400 for duplicate emails and invalid ids', () => {
+      const duplicate = new EmailAlreadyInUseException('vitor@kiritsu.dev');
+      const invalidId = new InvalidUserIdException('123');
+
+      expect(duplicate).toBeInstanceOf(BadRequestException);
+      expect(duplicate.getStatus()).toBe(400);
+      expect(invalidId).toBeInstanceOf(BadRequestException);
+      expect(invalidId.getStatus()).toBe(400);
     });
   });
 });

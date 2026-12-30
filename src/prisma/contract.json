@@ -96,6 +96,13 @@
                     "precision": 3
                   }
                 }
+              },
+              "version": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -158,6 +165,9 @@
                 },
                 "updatedAt": {
                   "column": "updatedAt"
+                },
+                "version": {
+                  "column": "version"
                 }
               },
               "namespaceId": "public",
@@ -213,6 +223,13 @@
                     "precision": 3
                   }
                 }
+              },
+              "version": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -267,6 +284,9 @@
                 },
                 "updatedAt": {
                   "column": "updatedAt"
+                },
+                "version": {
+                  "column": "version"
                 }
               },
               "namespaceId": "public",
@@ -321,6 +341,24 @@
                 },
                 "to": {
                   "model": "OrganizationGroup",
+                  "namespace": "public"
+                }
+              },
+              "member": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId",
+                    "organizationId"
+                  ],
+                  "targetFields": [
+                    "userId",
+                    "organizationId"
+                  ]
+                },
+                "to": {
+                  "model": "OrganizationMember",
                   "namespace": "public"
                 }
               },
@@ -427,6 +465,23 @@
               }
             },
             "relations": {
+              "groupMemberships": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "userId",
+                    "organizationId"
+                  ],
+                  "targetFields": [
+                    "userId",
+                    "organizationId"
+                  ]
+                },
+                "to": {
+                  "model": "OrganizationGroupMember",
+                  "namespace": "public"
+                }
+              },
               "organization": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -652,6 +707,15 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "version": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
                 }
               },
               "foreignKeys": [],
@@ -661,7 +725,13 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "name"
+                  ]
+                }
+              ]
             },
             "OrganizationGroup": {
               "columns": {
@@ -700,6 +770,15 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "version": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
                 }
               },
               "foreignKeys": [
@@ -834,6 +913,28 @@
                     "namespaceId": "public",
                     "tableName": "Organization"
                   }
+                },
+                {
+                  "index": {
+                    "name": "OrganizationGroupMember_userId_organizationId_idx_d777e15d"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId",
+                      "organizationId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "OrganizationGroupMember"
+                  },
+                  "target": {
+                    "columns": [
+                      "userId",
+                      "organizationId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "OrganizationMember"
+                  }
                 }
               ],
               "indexes": [
@@ -859,6 +960,15 @@
                   ],
                   "name": "OrganizationGroupMember_userId_idx_a489d58a",
                   "prefix": "OrganizationGroupMember_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "organizationId"
+                  ],
+                  "name": "OrganizationGroupMember_userId_organizationId_idx_d777e15d",
+                  "prefix": "OrganizationGroupMember_userId_organizationId_idx",
                   "unique": false
                 }
               ],
@@ -1094,7 +1204,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "acca4aa5acf266b5b7abb6f2132a4e6bd4b1f45a352ef21babea04a6e0172b01"
+    "storageHash": "a3e722740182ed398aa5b89278041f2d6df7c29c29a6db7cd4ca05814e96b606"
   },
   "execution": {
     "executionHash": "9ac596dd48f9cc2439aac7f0421bb8dcb7c2bd4c8740cba56696c76376a42290",

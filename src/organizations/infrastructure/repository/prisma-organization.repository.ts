@@ -1,3 +1,4 @@
+import { OrganizationAlreadyExistsException } from '../exceptions/organizationAlreadyExists.exception.js';
 import type { Models } from '../../../prisma/contract.d.js';
 import type { Database } from '../../../prisma/db.js';
 import { DomainException } from '../../../shared/domain/exceptions/domain.exception.js';
@@ -15,41 +16,61 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
   constructor(private readonly db: Database) {}
 
   async create(entity: Organization): Promise<Organization> {
-    const row = await this.db.orm.public.Organization.create({
-      id: entity.id,
-      name: entity.name,
-      createdAt: entity.createdAt,
-      updatedAt: entity.updatedAt,
-    });
-    return this.toOrganization(row);
+    try {
+      const row = await this.db.orm.public.Organization.create({
+        id: entity.id,
+        name: entity.name,
+        createdAt: entity.createdAt,
+        updatedAt: entity.updatedAt,
+      });
+      return this.toOrganization(row);
+    } catch (error) {
+      this.rethrowWriteError(error);
+    }
   }
 
   async update(entity: Organization): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      const row = await tx.orm.public.Organization.where({
-        id: entity.id,
-      }).update({
-        name: entity.name,
-        updatedAt: entity.updatedAt,
-      });
+    try {
+      await this.db.transaction(async (tx) => {
+        const row = await tx.orm.public.Organization.where({
+          id: entity.id,
+          version: entity.version,
+        }).update({
+          version: entity.version + 1,
+          name: entity.name,
+          updatedAt: entity.updatedAt,
+        });
 
-      if (!row) {
-        throw new DomainException(
-          `Organization ${entity.id} does not exist`,
-          'NOT_FOUND',
-        );
-      }
-    });
+        if (!row) {
+          throw new DomainException(
+            `Organization ${entity.id} was modified or deleted`,
+            'CONFLICT',
+          );
+        }
+      });
+    } catch (error) {
+      this.rethrowWriteError(error);
+    }
+  }
+
+  private rethrowWriteError(error: unknown): never {
+    if (this.databaseErrorCode(error) === '23505') {
+      throw new OrganizationAlreadyExistsException(
+        'Organization with this name already exists',
+      );
+    }
+    throw error;
   }
 
   async delete(entity: Organization): Promise<void> {
     const row = await this.db.orm.public.Organization.where({
       id: entity.id,
+      version: entity.version,
     }).delete();
     if (!row) {
       throw new DomainException(
-        `Organization ${entity.id} does not exist`,
-        'NOT_FOUND',
+        `Organization ${entity.id} was modified or deleted`,
+        'CONFLICT',
       );
     }
   }
@@ -92,6 +113,7 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
     });
     return Organization.fromPersistence({
       id: row.id,
+      version: row.version,
       name: row.name,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -113,13 +135,15 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
       await this.db.transaction(async (tx) => {
         const row = await tx.orm.public.Organization.where({
           id: organization.id,
+          version: organization.version,
         }).update({
+          version: organization.version + 1,
           updatedAt: organization.updatedAt,
         });
         if (!row) {
           throw new DomainException(
-            `Organization ${organization.id} does not exist`,
-            'NOT_FOUND',
+            `Organization ${organization.id} was modified or deleted`,
+            'CONFLICT',
           );
         }
         await tx.orm.public.OrganizationMember.create({
@@ -170,6 +194,7 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
   private toOrganization(row: PersistedOrganizationRow): Organization {
     return Organization.fromPersistence({
       id: row.id,
+      version: row.version,
       name: row.name,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

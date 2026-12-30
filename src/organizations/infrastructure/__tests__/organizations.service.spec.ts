@@ -60,3 +60,129 @@ describe('OrganizationsService.addMember', () => {
     ).rejects.toBeInstanceOf(OrganizationNotFoundException);
   });
 });
+
+describe('OrganizationsService CRUD', () => {
+  const repository = {
+    findById: vi.fn(),
+    findByName: vi.fn(),
+    findAll: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  };
+  const service = new OrganizationsService(
+    repository as unknown as OrganizationRepository,
+  );
+  let organization: Organization;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    organization = Organization.fromPersistence({
+      id: organizationId,
+      name: 'Kiritsu',
+      createdAt: new Date('2026-12-01T10:00:00Z'),
+      updatedAt: new Date('2026-12-01T10:00:00Z'),
+    });
+    repository.findById.mockResolvedValue(organization);
+    repository.findByName.mockResolvedValue(null);
+  });
+
+  it('returns persisted fields in the serialized create response', async () => {
+    repository.create.mockResolvedValue(organization);
+    const result = await service.create({ name: 'Kiritsu' });
+    expect(repository.create).toHaveBeenCalledWith(expect.any(Organization));
+    expect(JSON.parse(JSON.stringify(result))).toEqual({
+      id: organizationId,
+      name: 'Kiritsu',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    });
+  });
+
+  it('rejects a duplicate name before creating', async () => {
+    repository.findByName.mockResolvedValue(organization);
+    await expect(service.create({ name: 'Kiritsu' })).rejects.toThrow(
+      'Organization with this name already exists',
+    );
+    expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  it('lists serializable organizations', async () => {
+    repository.findAll.mockResolvedValue([organization]);
+    const result = await service.findAll();
+    expect(JSON.parse(JSON.stringify(result))).toEqual([
+      expect.objectContaining({ id: organizationId, name: 'Kiritsu' }),
+    ]);
+  });
+
+  it('returns an empty list when there are no organizations', async () => {
+    repository.findAll.mockResolvedValue([]);
+    await expect(service.findAll()).resolves.toEqual([]);
+  });
+
+  it('finds by the original UUID', async () => {
+    await expect(service.findOne(organizationId)).resolves.toMatchObject({
+      id: organizationId,
+      name: 'Kiritsu',
+    });
+    expect(repository.findById).toHaveBeenCalledWith(organizationId);
+  });
+
+  it('renames and persists an organization', async () => {
+    const result = await service.update(organizationId, { name: 'New name' });
+    expect(result.name).toBe('New name');
+    expect(result.updatedAt.getTime()).toBeGreaterThan(
+      new Date('2026-12-01T10:00:00Z').getTime(),
+    );
+    expect(repository.update).toHaveBeenCalledWith(organization);
+  });
+
+  it('allows keeping the same name', async () => {
+    await expect(
+      service.update(organizationId, { name: 'Kiritsu' }),
+    ).resolves.toMatchObject({ name: 'Kiritsu' });
+    expect(repository.findByName).not.toHaveBeenCalled();
+  });
+
+  it('does not write an empty patch', async () => {
+    await expect(service.update(organizationId, {})).resolves.toMatchObject({
+      name: 'Kiritsu',
+    });
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects renaming to another organization name', async () => {
+    repository.findByName.mockResolvedValue(
+      Organization.create({ name: 'Taken' }),
+    );
+    await expect(
+      service.update(organizationId, { name: 'Taken' }),
+    ).rejects.toThrow('Organization with this name already exists');
+    expect(repository.update).not.toHaveBeenCalled();
+    expect(organization.name).toBe('Kiritsu');
+  });
+
+  it('rejects an empty name without writing', async () => {
+    await expect(
+      service.update(organizationId, { name: '' }),
+    ).rejects.toThrow();
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('deletes the loaded organization', async () => {
+    await expect(service.remove(organizationId)).resolves.toBeUndefined();
+    expect(repository.delete).toHaveBeenCalledWith(organization);
+  });
+
+  it.each(['findOne', 'update', 'remove'] as const)(
+    '%s rejects unknown organizations',
+    async (method) => {
+      repository.findById.mockResolvedValue(null);
+      await expect(service[method](organizationId, {})).rejects.toBeInstanceOf(
+        OrganizationNotFoundException,
+      );
+      expect(repository.update).not.toHaveBeenCalled();
+      expect(repository.delete).not.toHaveBeenCalled();
+    },
+  );
+});
