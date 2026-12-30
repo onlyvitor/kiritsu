@@ -1,15 +1,15 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import {
+  PASSWORD_HASHER,
+  type PasswordHasher,
+} from '../../users/domain/password-hasher.js';
+import {
   USER_REPOSITORY,
   type UserRepository,
 } from '../../users/domain/repository/user.repository.js';
 import { ResponseSignInDto } from '../presentation/response-signin.dto.js';
 import type { SignInDto } from '../presentation/signin.dto.js';
 import type { AuthStrategy } from './auth.contract.js';
-import {
-  PASSWORD_HASHER,
-  type PasswordHasher,
-} from '../../users/domain/password-hasher.js';
 
 @Injectable()
 export class SessionStrategy implements AuthStrategy<SignInDto> {
