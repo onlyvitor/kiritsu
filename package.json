@@ -23,6 +23,8 @@
     "contract:emit": "prisma contract emit"
   },
   "dependencies": {
+    "@keyv/redis": "^6.2.0",
+    "@nestjs/cache-manager": "^12.0.6",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.1.2",
     "@nestjs/core": "^12.0.1",
@@ -31,11 +33,14 @@
     "@nestjs/platform-express": "^12.0.1",
     "@prisma/orm-postgres": "^8.0.0-rc.25",
     "bcrypt": "^6.0.0",
+    "cache-manager": "^7.2.12",
+    "cacheable": "^2.6.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "connect-redis": "^11.0.0",
     "dotenv": "^18.0.10",
     "express-session": "^1.19.0",
+    "keyv": "^6.2.0",
     "pg": "^8.23.1",
     "redis": "^6.4.0",
     "reflect-metadata": "^0.2.2",

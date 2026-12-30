@@ -53,7 +53,8 @@ describe('AppController (e2e)', () => {
     await http.post('/auth/signout').expect(401);
 
     const first = await http.post('/auth/signin').send(credentials).expect(200);
-    const [firstCookie] = first.headers['set-cookie'] as string[];
+    const [firstCookie] = first.get('Set-Cookie') ?? [];
+    expect(firstCookie).toMatch(/^sid=/);
     const firstSid = firstCookie.split(';')[0];
 
     const second = await http
@@ -61,7 +62,8 @@ describe('AppController (e2e)', () => {
       .set('Cookie', firstSid)
       .send(credentials)
       .expect(200);
-    const [secondCookie] = second.headers['set-cookie'] as string[];
+    const [secondCookie] = second.get('Set-Cookie') ?? [];
+    expect(secondCookie).toMatch(/^sid=/);
     const secondSid = secondCookie.split(';')[0];
 
     expect(secondSid).not.toBe(firstSid);
@@ -71,7 +73,7 @@ describe('AppController (e2e)', () => {
       .post('/auth/signout')
       .set('Cookie', secondSid)
       .expect(204);
-    const [clearedCookie] = signout.headers['set-cookie'] as string[];
+    const [clearedCookie] = signout.get('Set-Cookie') ?? [];
     expect(clearedCookie).toMatch(/^sid=;/);
     await http.post('/auth/signout').set('Cookie', secondSid).expect(401);
   });
