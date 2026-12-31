@@ -36,4 +36,10 @@ Configure `DATABASE_URL` e credenciais Observe pelo ambiente; não versione segr
 
 ## Commits e Pull Requests
 
+Crie uma branch nova antes de iniciar qualquer alteração, inclusive mudanças de documentação. Toda alteração na `main` deve entrar por meio de um pull request. Commits e pushes diretos na `main` são proibidos.
+
+Antes de abrir qualquer pull request, execute os testes unitários (`npm test`) e os testes de ponta a ponta (`npm run test:e2e`). Abra o pull request somente após a aprovação de ambos.
+
+Após confirmar o merge, exclua a branch de origem localmente e no repositório remoto.
+
 Siga o histórico: `feat:`, `fix:`, `refactor:`, sem escopo, como `fix: ...`. Crie commits focados. Descreva problema, resultado, validação e impactos em API ou banco; vincule issues existentes.
