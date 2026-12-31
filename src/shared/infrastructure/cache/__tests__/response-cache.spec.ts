@@ -50,6 +50,24 @@ describe('ResponseCache', () => {
     expect(client.destroy).toHaveBeenCalledOnce();
   });
 
+  it('loads from the database when Redis client setup fails', async () => {
+    vi.mocked(createClient).mockImplementationOnce(() => {
+      throw new TypeError('Invalid URL');
+    });
+
+    const cacheWithInvalidUrl = new ResponseCache(
+      new ConfigService({ CACHE_REDIS_URL: 'invalid-url' }),
+    );
+    cacheWithInvalidUrl.onModuleInit();
+
+    await expect(
+      cacheWithInvalidUrl.getOrLoad(key, load, deserialize),
+    ).resolves.toEqual({ name: 'From the database' });
+    await expect(cacheWithInvalidUrl.invalidate(key)).resolves.toBeUndefined();
+    expect(client.connect).not.toHaveBeenCalled();
+    expect(client.del).not.toHaveBeenCalled();
+  });
+
   it('returns a hit without loading or extending the expiration', async () => {
     client.get.mockResolvedValueOnce('{"name":"Cached"}');
 

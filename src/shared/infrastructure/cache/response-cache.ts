@@ -18,11 +18,16 @@ export class ResponseCache implements OnModuleInit, OnApplicationShutdown {
   constructor(config: ConfigService) {
     const url = config.get<string>('CACHE_REDIS_URL')?.trim();
     if (url) {
-      this.client = createClient({
-        url,
-        disableOfflineQueue: true,
-        commandOptions: { timeout: 100, rejectInFlight: true },
-      });
+      try {
+        this.client = createClient({
+          url,
+          disableOfflineQueue: true,
+          commandOptions: { timeout: 100, rejectInFlight: true },
+        });
+      } catch {
+        this.logger.warn('Could not configure Redis cache');
+        return;
+      }
       this.client.on('error', () =>
         this.logger.warn('Redis cache connection error'),
       );
