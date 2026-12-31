@@ -14,6 +14,7 @@ import { BcryptPasswordHasher } from '../passwordHasher.js';
 import { ResponseUserDTO } from '../dto/response-user.dto.js';
 import { EmailAlreadyInUseException } from '../exceptions/emailAlreadyInUse.exception.js';
 import { InvalidUserIdException } from '../exceptions/invalidUserId.exception.js';
+import { UsersCachingProxy } from '../users-caching.proxy.js';
 import { UsersService } from '../users.service.js';
 
 const userId = '01900000-0000-7000-8000-000000000000';
@@ -48,15 +49,25 @@ function repositoryMock() {
 describe('UsersService', () => {
   let service: UsersService;
   let mocks: ReturnType<typeof repositoryMock>;
+  const invalidate = vi.fn<UsersCachingProxy['invalidate']>();
 
   beforeEach(async () => {
     mocks = repositoryMock();
+    invalidate.mockReset();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: USER_REPOSITORY, useValue: mocks },
         { provide: PASSWORD_HASHER, useClass: BcryptPasswordHasher },
+        {
+          provide: UsersCachingProxy,
+          useValue: {
+            findOne: (_id: string, load: () => Promise<ResponseUserDTO>) =>
+              load(),
+            invalidate,
+          },
+        },
       ],
     }).compile();
 
@@ -198,6 +209,8 @@ describe('UsersService', () => {
       expect(user.username).toBe('novo');
       expect(user.email).toBe('novo@kiritsu.dev');
       expect(mocks.update).toHaveBeenCalledWith(user);
+      expect(invalidate).toHaveBeenCalledExactlyOnceWith(userId);
+      expect(mocks.update).toHaveBeenCalledBefore(invalidate);
       expect(result).toMatchObject({
         username: 'novo',
         email: 'novo@kiritsu.dev',
@@ -283,6 +296,7 @@ describe('UsersService', () => {
       await expect(service.update(userId, { username: 'novo' })).rejects.toBe(
         failure,
       );
+      expect(invalidate).not.toHaveBeenCalled();
     });
 
     it('propagates a user deleted mid-update unchanged', async () => {
@@ -315,6 +329,8 @@ describe('UsersService', () => {
       await service.remove(userId);
 
       expect(mocks.delete).toHaveBeenCalledWith(user);
+      expect(invalidate).toHaveBeenCalledExactlyOnceWith(userId);
+      expect(mocks.delete).toHaveBeenCalledBefore(invalidate);
     });
 
     it('rejects when the user does not exist', async () => {

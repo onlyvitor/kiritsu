@@ -10,12 +10,14 @@ import { UpdateOrganizationDto } from './dto/update-organization.dto.js';
 import { OrganizationAlreadyExistsException } from './exceptions/organizationAlreadyExists.exception.js';
 import { Organization } from '../domain/entities/organization.entity.js';
 import { ResponseOrganizationDto } from './dto/response-organizaton.dto.js';
+import { OrganizationCachingProxy } from './organization-caching.proxy.js';
 
 @Injectable()
 export class OrganizationsService {
   constructor(
     @Inject(ORGANIZATION_REPOSITORY)
     private readonly organizationRepository: OrganizationRepository,
+    private readonly cache: OrganizationCachingProxy,
   ) {}
 
   async addMember(organizationId: string, dto: AddOrganizationMemberDto) {
@@ -27,6 +29,7 @@ export class OrganizationsService {
 
     const member = organization.addMember(dto.userId, dto.role);
     await this.organizationRepository.addMember(organization, member);
+    await this.cache.invalidate(organization.id);
     return {
       userId: member.userId,
       organizationId: member.organizationId,
@@ -66,8 +69,10 @@ export class OrganizationsService {
   }
 
   async findOne(id: string): Promise<ResponseOrganizationDto> {
-    const organization = await this.getOrganizationOrFail(id);
-    return ResponseOrganizationDto.from(organization);
+    return this.cache.findOne(id, async () => {
+      const organization = await this.getOrganizationOrFail(id);
+      return ResponseOrganizationDto.from(organization);
+    });
   }
 
   async update(
@@ -89,6 +94,7 @@ export class OrganizationsService {
       }
       organization.changeName(updateOrganizationDto.name);
       await this.organizationRepository.update(organization);
+      await this.cache.invalidate(organization.id);
     }
 
     return ResponseOrganizationDto.from(organization);
@@ -97,6 +103,7 @@ export class OrganizationsService {
   async remove(id: string): Promise<void> {
     const organization = await this.getOrganizationOrFail(id);
     await this.organizationRepository.delete(organization);
+    await this.cache.invalidate(organization.id);
   }
 
   private async getOrganizationOrFail(id: string): Promise<Organization> {

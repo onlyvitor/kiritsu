@@ -1,4 +1,9 @@
-import { Organization } from '../../domain/entities/organization.entity.js';
+import type { Organization } from '../../domain/entities/organization.entity.js';
+
+type OrganizationResponseFields = Pick<Organization, 'id' | 'name'> & {
+  createdAt: Date | string;
+  updatedAt: Date | string;
+};
 
 export class ResponseOrganizationDto {
   private constructor(
@@ -8,12 +13,20 @@ export class ResponseOrganizationDto {
     public readonly updatedAt: Date,
   ) {}
 
-  static from(organization: Organization): ResponseOrganizationDto {
+  static from(
+    organization: OrganizationResponseFields,
+  ): ResponseOrganizationDto {
     return new ResponseOrganizationDto(
       organization.id,
       organization.name,
-      organization.createdAt,
-      organization.updatedAt,
+      new Date(organization.createdAt),
+      new Date(organization.updatedAt),
+    );
+  }
+
+  static deserialize(this: void, value: string): ResponseOrganizationDto {
+    return ResponseOrganizationDto.from(
+      JSON.parse(value) as OrganizationResponseFields,
     );
   }
 }

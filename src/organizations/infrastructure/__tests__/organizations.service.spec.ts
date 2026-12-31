@@ -1,17 +1,25 @@
+import { ConfigService } from '@nestjs/config';
+import { ResponseCache } from '../../../shared/infrastructure/cache/response-cache.js';
 import { Organization } from '../../domain/entities/organization.entity.js';
 import { OrganizationRole } from '../../domain/enums/organizationRole.enum.js';
 import { DuplicateOrganizationMemberException } from '../../domain/exceptions/duplicateOrganizationMember.exception.js';
 import { OrganizationNotFoundException } from '../../domain/exceptions/organizationNotFound.exception.js';
 import type { OrganizationRepository } from '../../domain/repository/organization.repository.js';
+import { OrganizationCachingProxy } from '../organization-caching.proxy.js';
 import { OrganizationsService } from '../organizations.service.js';
 
 const organizationId = '01900000-0000-7000-8000-000000000000';
 const userId = '01900000-0000-7000-8000-000000000001';
+const cache = new OrganizationCachingProxy(
+  new ResponseCache(new ConfigService({ CACHE_REDIS_URL: '' })),
+);
+const invalidate = vi.spyOn(cache, 'invalidate');
 
 describe('OrganizationsService.addMember', () => {
   const repository = { findByIdWithMembers: vi.fn(), addMember: vi.fn() };
   const service = new OrganizationsService(
     repository as unknown as OrganizationRepository,
+    cache,
   );
 
   beforeEach(() => vi.resetAllMocks());
@@ -35,6 +43,8 @@ describe('OrganizationsService.addMember', () => {
       organization,
       organization.members[0],
     );
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith(organizationId);
+    expect(repository.addMember).toHaveBeenCalledBefore(invalidate);
     expect(result).toMatchObject({
       organizationId,
       userId,
@@ -51,6 +61,7 @@ describe('OrganizationsService.addMember', () => {
       service.addMember(organizationId, { userId }),
     ).rejects.toBeInstanceOf(DuplicateOrganizationMemberException);
     expect(repository.addMember).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
   it('reports an unknown organization', async () => {
@@ -72,6 +83,7 @@ describe('OrganizationsService CRUD', () => {
   };
   const service = new OrganizationsService(
     repository as unknown as OrganizationRepository,
+    cache,
   );
   let organization: Organization;
 
@@ -135,6 +147,8 @@ describe('OrganizationsService CRUD', () => {
       new Date('2026-12-01T10:00:00Z').getTime(),
     );
     expect(repository.update).toHaveBeenCalledWith(organization);
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith(organizationId);
+    expect(repository.update).toHaveBeenCalledBefore(invalidate);
   });
 
   it('allows keeping the same name', async () => {
@@ -149,6 +163,7 @@ describe('OrganizationsService CRUD', () => {
       name: 'Kiritsu',
     });
     expect(repository.update).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
   it('rejects renaming to another organization name', async () => {
@@ -172,6 +187,8 @@ describe('OrganizationsService CRUD', () => {
   it('deletes the loaded organization', async () => {
     await expect(service.remove(organizationId)).resolves.toBeUndefined();
     expect(repository.delete).toHaveBeenCalledWith(organization);
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith(organizationId);
+    expect(repository.delete).toHaveBeenCalledBefore(invalidate);
   });
 
   it.each(['findOne', 'update', 'remove'] as const)(
